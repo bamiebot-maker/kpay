@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Home,
+  LayoutDashboard,
   PlusCircle,
   Clock,
-  BarChart3,
+  Cpu,
   User
 } from 'lucide-react';
 
@@ -12,53 +12,34 @@ const BottomNav = () => {
   const location = useLocation();
 
   const navItems = [
-    {
-      path: '/dashboard',
-      icon: <Home size={18} className="sm:w-5 sm:h-5" />,
-      label: 'Home'
-    },
-    {
-      path: '/create-intent',
-      icon: <PlusCircle size={18} className="sm:w-5 sm:h-5" />,
-      label: 'Create'
-    },
-    {
-      path: '/active-intents',
-      icon: <Clock size={18} className="sm:w-5 sm:h-5" />,
-      label: 'Intents'
-    },
-    {
-      path: '/analytics',
-      icon: <BarChart3 size={18} className="sm:w-5 sm:h-5" />,
-      label: 'Analytics'
-    },
-    {
-      path: '/profile',
-      icon: <User size={18} className="sm:w-5 sm:h-5" />,
-      label: 'Profile'
-    }
+    { path: '/dashboard', label: 'Home', icon: LayoutDashboard },
+    { path: '/create-intent', label: 'Create', icon: PlusCircle },
+    { path: '/active-intents', label: 'Intents', icon: Clock },
+    { path: '/analytics', label: 'Swarm', icon: Cpu },
+    { path: '/profile', label: 'Profile', icon: User },
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 glass-card border-t border-aqua-emerald/20 bg-dark-abyss/90 backdrop-blur-xl z-50 safe-area-bottom">
-      <div className="container mx-auto px-1 sm:px-4 max-w-xl">
-        <div className="flex justify-around items-center py-1 sm:py-2">
+    <nav className="fixed bottom-0 left-0 right-0 bg-[#090C0B]/95 backdrop-blur-xl border-t border-white/[0.08] z-50 py-2 safe-area-bottom">
+      <div className="container mx-auto px-4 max-w-md">
+        <div className="flex justify-around items-center">
           {navItems.map((item) => {
+            const Icon = item.icon;
             const isActive = location.pathname === item.path;
             return (
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center py-1.5 px-2 rounded-xl transition-all flex-1 min-w-0 ${
+                className={`flex flex-col items-center py-1 px-3 rounded-2xl transition-all ${
                   isActive
-                    ? 'bg-aqua-emerald/20 text-neon-mint font-semibold'
-                    : 'text-gray-400 hover:text-gray-200'
+                    ? 'text-[#B9F046]'
+                    : 'text-[#8E9893] hover:text-white'
                 }`}
               >
-                <div className={`transition-transform duration-200 ${isActive ? 'scale-110 text-aqua-emerald' : ''}`}>
-                  {item.icon}
+                <div className={`${isActive ? 'scale-110 drop-shadow-[0_0_8px_rgba(185,240,70,0.5)]' : ''} transition-transform`}>
+                  <Icon className="w-5 h-5 stroke-[2.2]" />
                 </div>
-                <span className="text-[10px] sm:text-xs font-medium truncate mt-0.5">
+                <span className={`text-[10px] mt-1 font-semibold tracking-tight ${isActive ? 'text-[#B9F046]' : 'text-[#8E9893]'}`}>
                   {item.label}
                 </span>
               </Link>

@@ -4,8 +4,8 @@ const SwarmConfidenceIndicator = ({ confidence = 0, size = 'medium' }) => {
   const getConfidenceLevel = (score) => {
     if (score < 40) return { level: 'low', color: '#ef4444' };
     if (score < 70) return { level: 'medium', color: '#eab308' };
-    if (score < 90) return { level: 'high', color: '#00FFBF' };
-    return { level: 'optimal', color: '#22c55e' };
+    if (score < 90) return { level: 'high', color: '#B9F046' };
+    return { level: 'optimal', color: '#B9F046' };
   };
 
   const { level, color } = getConfidenceLevel(confidence);
@@ -35,7 +35,7 @@ const SwarmConfidenceIndicator = ({ confidence = 0, size = 'medium' }) => {
             cx={width / 2}
             cy={width / 2}
             r={radius}
-            stroke="#013B2B"
+            stroke="#1C231F"
             strokeWidth={stroke}
             fill="none"
           />

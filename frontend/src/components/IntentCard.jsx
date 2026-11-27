@@ -1,98 +1,126 @@
 import React from 'react';
 import SwarmConfidenceIndicator from './SwarmConfidenceIndicator';
-import { ExternalLink, CheckCircle2, Clock, XCircle, ArrowUpRight } from 'lucide-react';
+import { ExternalLink, CheckCircle2, Clock, XCircle } from 'lucide-react';
 
 const IntentCard = ({ intent }) => {
-  const getStatusColor = (status) => {
+  const getStatusBadge = (status) => {
     switch (status) {
-      case 'executed': return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30';
-      case 'pending': return 'text-amber-400 bg-amber-500/10 border-amber-500/30';
-      case 'cancelled': return 'text-rose-400 bg-rose-500/10 border-rose-500/30';
-      default: return 'text-gray-400 bg-gray-500/10 border-gray-500/30';
-    }
-  };
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'executed': return <CheckCircle2 className="w-3.5 h-3.5" />;
-      case 'pending': return <Clock className="w-3.5 h-3.5 animate-pulse" />;
-      case 'cancelled': return <XCircle className="w-3.5 h-3.5" />;
-      default: return null;
+      case 'executed':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#B9F046]/15 text-[#B9F046] border border-[#B9F046]/30">
+            <CheckCircle2 className="w-3 h-3" />
+            <span>EXECUTED</span>
+          </span>
+        );
+      case 'pending':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-400/15 text-amber-400 border border-amber-400/30">
+            <Clock className="w-3 h-3" />
+            <span>PENDING</span>
+          </span>
+        );
+      case 'cancelled':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-400/15 text-red-400 border border-red-400/30">
+            <XCircle className="w-3 h-3" />
+            <span>CANCELLED</span>
+          </span>
+        );
+      default:
+        return null;
     }
   };
 
   const formatStellarAddress = (addr) => {
-    if (!addr) return 'Stellar Account';
-    if (addr.length < 12) return addr;
+    if (!addr) return 'G...';
+    if (addr.length <= 14) return addr;
     return `${addr.slice(0, 6)}...${addr.slice(-6)}`;
   };
 
-  const explorerUrl = intent.transactionHash 
-    ? `https://stellar.expert/explorer/testnet/tx/${intent.transactionHash}`
-    : null;
+  const getConditionLabel = () => {
+    if (intent.conditionType === 'time') {
+      return `⏰ Execute: ${new Date(intent.conditionValue).toLocaleString()}`;
+    }
+    if (intent.conditionType === 'fee') {
+      return `⚡ Trigger: Stellar Base Fee <= ${intent.conditionValue} Stroops`;
+    }
+    return `✋ Trigger: Manual on-demand`;
+  };
 
   return (
-    <div className="glass-card p-4 sm:p-5 hover:border-aqua-emerald hover:border-opacity-50 transition-all rounded-xl border border-white/10 bg-dark-abyss/40 backdrop-blur-md">
+    <div className="p-4 sm:p-5 rounded-2xl bg-[#141916] border border-white/[0.06] hover:border-white/[0.12] transition-all space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          {/* Header row: Status badge & Token amount */}
-          <div className="flex items-center justify-between mb-3">
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold uppercase border ${getStatusColor(intent.status)}`}>
-              {getStatusIcon(intent.status)}
-              {intent.status}
-            </span>
-            <div className="text-right">
-              <span className="text-lg sm:text-xl font-bold text-white">
-                {intent.amount} <span className="text-neon-mint">{intent.token || 'XLM'}</span>
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center space-x-2">
+              {getStatusBadge(intent.status)}
+              <span className="text-[11px] text-[#8E9893] font-mono">
+                {new Date(intent.createdAt).toLocaleDateString()}
               </span>
             </div>
+
+            <div className="sm:hidden">
+              {intent.swarmAnalysis && (
+                <span className="text-xs font-bold text-[#B9F046] font-mono">
+                  {intent.swarmAnalysis.confidence}% Swarm
+                </span>
+              )}
+            </div>
           </div>
-          
-          {/* Details Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4 text-xs sm:text-sm py-2 border-y border-white/5 my-2">
+
+          {/* Amount & Token */}
+          <div className="mb-2">
+            <div className="text-xl sm:text-2xl font-black text-white flex items-center space-x-2">
+              <span>{intent.amount}</span>
+              <span className="text-[#B9F046] font-mono text-base">{intent.token || 'XLM'}</span>
+              {intent.destToken && intent.destToken !== intent.token && (
+                <span className="text-xs text-[#8E9893] font-normal">➔ {intent.destToken} (SDEX)</span>
+              )}
+            </div>
+            <p className="text-xs text-[#8E9893] mt-0.5">{getConditionLabel()}</p>
+          </div>
+
+          {/* Address details */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-[#101412] p-2.5 rounded-xl border border-white/[0.03]">
             <div>
-              <span className="text-gray-400 text-xs block">Recipient (Stellar):</span>
-              <span className="font-mono text-xs text-gray-200 truncate block" title={intent.receiver}>
+              <span className="text-[#8E9893] block text-[10px] uppercase font-bold">Recipient</span>
+              <span className="font-mono text-gray-200 truncate block">
                 {formatStellarAddress(intent.receiver)}
               </span>
             </div>
             <div>
-              <span className="text-gray-400 text-xs block">Condition:</span>
-              <span className="text-gray-200 text-xs">
-                {intent.conditionType === 'time' && `Execute on: ${new Date(intent.conditionValue).toLocaleDateString()} ${new Date(intent.conditionValue).toLocaleTimeString()}`}
-                {intent.conditionType === 'fee' && `Stellar Base Fee <= ${intent.conditionValue} Stroops`}
-                {intent.conditionType === 'manual' && 'Manual Autonomous Trigger'}
+              <span className="text-[#8E9893] block text-[10px] uppercase font-bold">Fee Consumed</span>
+              <span className="font-mono text-[#B9F046] block font-semibold">
+                100 Stroops (~0.00001 XLM)
               </span>
             </div>
           </div>
-          
-          {/* Footer Info: Date & Explorer Link */}
-          <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1 text-[11px] text-gray-400">
-            <span>Created: {new Date(intent.createdAt).toLocaleDateString()} {new Date(intent.createdAt).toLocaleTimeString()}</span>
-            
-            {explorerUrl && (
+
+          {/* Explorer Link */}
+          {intent.transactionHash && (
+            <div className="mt-2.5">
               <a
-                href={explorerUrl}
+                href={`https://stellar.expert/explorer/testnet/tx/${intent.transactionHash}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center space-x-1 text-aqua-emerald hover:text-neon-mint transition-colors font-medium"
+                className="inline-flex items-center space-x-1.5 text-xs text-[#B9F046] hover:underline font-mono"
               >
-                <span>View on Stellar Expert</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>Tx: {intent.transactionHash.slice(0, 10)}...{intent.transactionHash.slice(-6)}</span>
+                <ExternalLink className="w-3 h-3" />
               </a>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-        
-        {/* Swarm Confidence Indicator */}
-        {intent.swarmAnalysis && (
-          <div className="flex-shrink-0 ml-1 self-center">
-            <SwarmConfidenceIndicator 
-              confidence={intent.swarmAnalysis.confidence} 
-              size="small" 
+
+        {/* Swarm Circular Indicator on Desktop */}
+        <div className="hidden sm:flex flex-shrink-0 self-center">
+          {intent.swarmAnalysis && (
+            <SwarmConfidenceIndicator
+              confidence={intent.swarmAnalysis.confidence}
+              size="small"
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

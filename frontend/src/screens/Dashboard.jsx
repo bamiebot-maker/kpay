@@ -1,13 +1,8 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
-import SwarmConfidenceIndicator from '../components/SwarmConfidenceIndicator';
-import IntentCard from '../components/IntentCard';
 import {
   Zap,
-  Activity,
-  Layers,
-  Sparkles,
   ArrowRight,
   ArrowRightLeft,
   Copy,
@@ -16,15 +11,75 @@ import {
   ShieldCheck,
   Cpu,
   Coins,
-  Play
+  Play,
+  ArrowUpRight,
+  ArrowDownLeft,
+  RefreshCw,
+  MoreVertical,
+  Clock,
+  Sparkles,
+  ChevronLeft,
+  Delete
 } from 'lucide-react';
+import stellarService from '../services/stellarService';
 
 const Dashboard = () => {
-  const { state, fundWithFriendbot, executeIntent } = useContext(AppContext);
+  const { state, fundWithFriendbot, createIntent, executeIntent } = useContext(AppContext);
   const { analytics, recentIntents, networkStats, user } = state;
+
   const [copied, setCopied] = useState(false);
   const [funding, setFunding] = useState(false);
   const [executingId, setExecutingId] = useState(null);
+  const [activeTab, setActiveTab] = useState('assets'); // 'assets' | 'intents'
+  const [timeframe, setTimeframe] = useState('1d'); // '1h' | '1d' | '1w' | '1m' | 'all'
+
+  // Desktop right-panel Quick Swap / Intent form state
+  const [swapForm, setSwapForm] = useState({
+    fromAsset: 'XLM',
+    toAsset: 'USDC',
+    amount: '100',
+    receiver: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34KPA2Y6',
+    conditionType: 'fee',
+    conditionValue: '120'
+  });
+  const [isSubmittingSwap, setIsSubmittingSwap] = useState(false);
+
+  // Paxful Mobile Convert Modal State (Image 2 Keypad Screen)
+  const [showConvertModal, setShowConvertModal] = useState(false);
+  const [keypadAmount, setKeypadAmount] = useState('100');
+  const [convertFrom, setConvertFrom] = useState('XLM');
+  const [convertTo, setConvertTo] = useState('USDC');
+
+  const handleKeypadPress = (val) => {
+    if (val === 'back') {
+      setKeypadAmount((prev) => (prev.length > 1 ? prev.slice(0, -1) : '0'));
+    } else if (val === '.') {
+      if (!keypadAmount.includes('.')) setKeypadAmount((prev) => prev + '.');
+    } else {
+      setKeypadAmount((prev) => (prev === '0' ? val : prev + val));
+    }
+  };
+
+  const handleKeypadConvertSubmit = async () => {
+    setIsSubmittingSwap(true);
+    try {
+      const res = await createIntent({
+        receiver: user.address || 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34KPA2Y6',
+        amount: keypadAmount,
+        token: convertFrom,
+        destToken: convertTo,
+        isPathPayment: true,
+        conditionType: 'fee',
+        conditionValue: '120'
+      });
+      if (res && res.success) {
+        alert(`🎉 Converted ${keypadAmount} ${convertFrom} to ${convertTo} via Stellar SDEX!`);
+        setShowConvertModal(false);
+      }
+    } finally {
+      setIsSubmittingSwap(false);
+    }
+  };
 
   const copyAddress = () => {
     if (user.address) {
@@ -38,10 +93,9 @@ const Dashboard = () => {
     setFunding(true);
     try {
       const res = await fundWithFriendbot();
-      if (res.success) {
-        alert('🎉 Received 10,000 XLM from Stellar Friendbot!');
+      if (res && res.success) {
+        alert('🎉 Added 10,000 XLM from Stellar Friendbot!');
       }
-    } catch (e) {
     } finally {
       setFunding(false);
     }
@@ -51,12 +105,32 @@ const Dashboard = () => {
     setExecutingId(intentId);
     try {
       const res = await executeIntent(intentId);
-      if (res.success) {
-        alert('✅ Intent executed on Stellar ledger!');
+      if (res && res.success) {
+        alert('✅ Payment intent executed on Stellar consensus!');
       }
-    } catch (e) {
     } finally {
       setExecutingId(null);
+    }
+  };
+
+  const handleQuickSwapSubmit = async (e) => {
+    e.preventDefault();
+    setIsSubmittingSwap(true);
+    try {
+      const res = await createIntent({
+        receiver: swapForm.receiver,
+        amount: swapForm.amount,
+        token: swapForm.fromAsset,
+        destToken: swapForm.toAsset,
+        isPathPayment: swapForm.fromAsset !== swapForm.toAsset,
+        conditionType: swapForm.conditionType,
+        conditionValue: swapForm.conditionValue
+      });
+      if (res && res.success) {
+        alert(`🎉 Intent created: Send ${swapForm.amount} ${swapForm.fromAsset} ➔ Recipient receives ${swapForm.toAsset}`);
+      }
+    } finally {
+      setIsSubmittingSwap(false);
     }
   };
 
@@ -65,188 +139,229 @@ const Dashboard = () => {
     return `${addr.slice(0, 4)}...${addr.slice(-4)}`;
   };
 
+  const rawXlm = parseFloat(user.balance || 0);
+  const usdValue = (rawXlm * 0.125).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
   return (
-    <div>
+    <div className="w-full">
       {/* ========================================================================= */}
-      {/* 📱 MOBILE VIEW (SPECIFICALLY OPTIMIZED FOR PHONES / TOUCH DEVICES)          */}
+      {/* 📱 MOBILE VIEW: MODELED DIRECTLY ON PAXFUL (IMAGE 2)                      */}
       {/* ========================================================================= */}
-      <div className="block md:hidden space-y-4">
-        {/* Mobile Fintech Wallet Card */}
-        <div className="relative rounded-3xl p-5 bg-gradient-to-br from-[#024935] via-[#012f23] to-[#001711] border border-emerald-400/30 shadow-2xl overflow-hidden">
-          {/* Subtle geometric background glow */}
-          <div className="absolute -top-12 -right-12 w-36 h-36 bg-emerald-400/20 rounded-full blur-2xl pointer-events-none"></div>
+      <div className="block lg:hidden space-y-5">
+        {/* Total Balance Hero Header */}
+        <div className="text-center pt-2 pb-1 space-y-1">
+          <span className="text-xs text-[#8E9893] font-medium tracking-wide">Total balance</span>
+          <div className="text-4xl font-black text-white font-mono tracking-tight">
+            ${usdValue} <span className="text-xs font-normal text-[#8E9893]">USD</span>
+          </div>
+          <div className="flex items-center justify-center space-x-1.5 text-xs">
+            <span className="text-[#8E9893] font-mono">{rawXlm.toLocaleString()} XLM</span>
+            <span className="text-[#B9F046] font-bold">&bull; +3.56%</span>
+          </div>
 
-          <div className="relative z-10 space-y-4">
-            {/* Top row: Network chip & copy */}
-            <div className="flex items-center justify-between">
-              <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-black/40 border border-emerald-400/30 text-[11px] font-mono text-emerald-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                <span>Stellar Testnet</span>
-              </div>
+          {/* Glowing Mini Sparkline underneath */}
+          <div className="py-2 flex justify-center">
+            <svg width="220" height="40" viewBox="0 0 220 40" className="overflow-visible">
+              <defs>
+                <linearGradient id="mobileGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#B9F046" stopOpacity="0.4" />
+                  <stop offset="100%" stopColor="#B9F046" stopOpacity="0.0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 0 30 Q 30 10, 60 22 T 120 15 T 170 8 T 220 12 L 220 40 L 0 40 Z"
+                fill="url(#mobileGrad)"
+              />
+              <path
+                d="M 0 30 Q 30 10, 60 22 T 120 15 T 170 8 T 220 12"
+                fill="none"
+                stroke="#B9F046"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+
+          {/* Timeframe selector pills (1h, 1d, 1w, 1m, 1y, All) */}
+          <div className="flex items-center justify-center space-x-1.5 pt-1">
+            {['1h', '1d', '1w', '1m', '1y', 'All'].map((tf) => (
               <button
-                onClick={copyAddress}
-                className="flex items-center space-x-1 px-2 py-0.5 rounded-lg bg-black/30 text-gray-300 text-[10px] font-mono active:scale-95 transition-transform"
+                key={tf}
+                onClick={() => setTimeframe(tf)}
+                className={`text-[11px] font-bold px-2.5 py-1 rounded-full transition-all ${
+                  timeframe === tf
+                    ? 'bg-[#1C231F] text-[#B9F046] border border-[#B9F046]/30'
+                    : 'text-[#8E9893] hover:text-white'
+                }`}
               >
-                <span>{formatShortAddress(user.address)}</span>
-                {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-gray-400" />}
+                {tf}
               </button>
-            </div>
+            ))}
+          </div>
+        </div>
 
-            {/* Middle: Big Balance Display */}
+        {/* 4 Iconic Circular Neon Lime Action Buttons (Image 2) */}
+        <div className="grid grid-cols-4 gap-2 pt-1 pb-2">
+          {/* Send / Intent */}
+          <Link to="/create-intent" className="flex flex-col items-center group">
+            <div className="action-circle-btn">
+              <ArrowUpRight className="w-6 h-6 stroke-[2.5]" />
+            </div>
+            <span className="text-[11px] font-bold text-gray-200 mt-2">Send</span>
+          </Link>
+
+          {/* Receive / Faucet */}
+          <button onClick={handleFaucet} disabled={funding} className="flex flex-col items-center group">
+            <div className="action-circle-btn">
+              <ArrowDownLeft className="w-6 h-6 stroke-[2.5]" />
+            </div>
+            <span className="text-[11px] font-bold text-gray-200 mt-2">{funding ? 'Claiming' : 'Receive'}</span>
+          </button>
+
+          {/* Convert / Swap Path (Opens Paxful Mobile Convert Screen) */}
+          <button onClick={() => setShowConvertModal(true)} className="flex flex-col items-center group">
+            <div className="action-circle-btn">
+              <RefreshCw className="w-5 h-5 stroke-[2.5]" />
+            </div>
+            <span className="text-[11px] font-bold text-gray-200 mt-2">Convert</span>
+          </button>
+
+          {/* Swarm Radar */}
+          <Link to="/analytics" className="flex flex-col items-center group">
+            <div className="action-circle-btn">
+              <Zap className="w-6 h-6 stroke-[2.5]" />
+            </div>
+            <span className="text-[11px] font-bold text-gray-200 mt-2">Swarm</span>
+          </Link>
+        </div>
+
+        {/* Notification Insight Banner */}
+        <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.06] flex items-center justify-between">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-8 h-8 rounded-full bg-[#B9F046]/10 flex items-center justify-center text-[#B9F046]">
+              <Cpu className="w-4 h-4" />
+            </div>
             <div>
-              <span className="text-[11px] text-gray-300 uppercase tracking-wider block font-medium">Available Balance</span>
-              <div className="text-3xl font-black text-white font-mono tracking-tight mt-0.5">
-                {user.balance}
-              </div>
-              <span className="text-xs text-emerald-400/90 font-medium">
-                ≈ ${(parseFloat(user.balance || 0) * 0.125).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD
-              </span>
-            </div>
-
-            {/* Quick Action Circles */}
-            <div className="grid grid-cols-4 gap-2 pt-2 border-t border-white/10">
-              {/* Action 1: Create */}
-              <Link
-                to="/create-intent"
-                className="flex flex-col items-center group active:scale-95 transition-transform"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-aqua-emerald to-neon-mint flex items-center justify-center text-dark-abyss shadow-lg shadow-emerald-900/50">
-                  <Zap className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-bold text-gray-200 mt-1.5">New Intent</span>
-              </Link>
-
-              {/* Action 2: Swap Path */}
-              <Link
-                to="/create-intent"
-                className="flex flex-col items-center group active:scale-95 transition-transform"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-300">
-                  <ArrowRightLeft className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-bold text-gray-200 mt-1.5">Swap Path</span>
-              </Link>
-
-              {/* Action 3: Faucet */}
-              <button
-                onClick={handleFaucet}
-                disabled={funding}
-                className="flex flex-col items-center group active:scale-95 transition-transform"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-300">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-bold text-gray-200 mt-1.5">{funding ? 'Claiming' : '+10k XLM'}</span>
-              </button>
-
-              {/* Action 4: Explorer */}
-              <a
-                href={`https://stellar.expert/explorer/testnet/account/${user.address}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-col items-center group active:scale-95 transition-transform"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-center text-gray-300">
-                  <ExternalLink className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-bold text-gray-200 mt-1.5">Explorer</span>
-              </a>
+              <span className="text-xs font-bold text-white block">25 AI Micro-Bots Active</span>
+              <span className="text-[10px] text-[#8E9893]">Stellar Base Fee: 100 Stroops (~0.00001 XLM)</span>
             </div>
           </div>
+          <span className="text-xs font-mono font-bold text-[#B9F046]">{analytics.averageConfidence}%</span>
         </div>
 
-        {/* Mobile Horizontal Live Pill Stream */}
-        <div className="flex space-x-2 overflow-x-auto pb-1 scrollbar-none text-xs">
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-dark-abyss/80 border border-emerald-500/30 whitespace-nowrap text-emerald-300 flex-shrink-0">
-            <span className="text-neon-mint font-bold font-mono">100 Stroops</span>
-            <span className="text-gray-400">Base Fee</span>
-          </div>
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-dark-abyss/80 border border-emerald-500/30 whitespace-nowrap text-emerald-300 flex-shrink-0">
-            <span className="text-neon-mint font-bold font-mono">5.0s</span>
-            <span className="text-gray-400">Finality</span>
-          </div>
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-dark-abyss/80 border border-emerald-500/30 whitespace-nowrap text-emerald-300 flex-shrink-0">
-            <span className="text-neon-mint font-bold font-mono">25</span>
-            <span className="text-gray-400">AI Swarm Bots</span>
-          </div>
-          <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-dark-abyss/80 border border-emerald-500/30 whitespace-nowrap text-emerald-300 flex-shrink-0">
-            <span className="text-neon-mint font-bold font-mono">Soroban</span>
-            <span className="text-gray-400">WASM VM</span>
-          </div>
+        {/* Segmented Tab Bar */}
+        <div className="flex rounded-2xl bg-[#111513] p-1 border border-white/[0.04]">
+          <button
+            onClick={() => setActiveTab('assets')}
+            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+              activeTab === 'assets' ? 'bg-[#1C231F] text-[#B9F046] shadow' : 'text-[#8E9893]'
+            }`}
+          >
+            My Assets
+          </button>
+          <button
+            onClick={() => setActiveTab('intents')}
+            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+              activeTab === 'intents' ? 'bg-[#1C231F] text-[#B9F046] shadow' : 'text-[#8E9893]'
+            }`}
+          >
+            Active Intents ({recentIntents.filter(i => i.status === 'pending').length})
+          </button>
         </div>
 
-        {/* Mobile Swarm Live Status Card */}
-        <div className="glass-card p-4 rounded-2xl space-y-2.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Cpu className="w-4 h-4 text-emerald-400" />
-              <span className="text-xs font-bold text-white">25-Bot Swarm Radar</span>
-            </div>
-            <span className="text-xs font-black text-neon-mint font-mono">{analytics.averageConfidence}% Confidence</span>
-          </div>
-
-          <div className="w-full bg-dark-abyss rounded-full h-2 overflow-hidden border border-white/10">
-            <div
-              className="bg-gradient-to-r from-aqua-emerald to-neon-mint h-full rounded-full transition-all duration-700"
-              style={{ width: `${analytics.averageConfidence}%` }}
-            ></div>
-          </div>
-
-          <p className="text-[11px] text-gray-300">
-            Optimal execution conditions detected: Stellar ledger queue is clear and stroop fees are at standard base level.
-          </p>
-        </div>
-
-        {/* Mobile Recent Intents Feed */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-black text-white uppercase tracking-wider">Payment Intents</h2>
-            <Link to="/active-intents" className="text-xs text-emerald-400 font-semibold">
-              View All ({recentIntents.length})
-            </Link>
-          </div>
-
+        {/* Tab 1: Stellar Assets */}
+        {activeTab === 'assets' && (
           <div className="space-y-2.5">
-            {recentIntents.slice(0, 4).map((intent) => (
-              <div
-                key={intent.id}
-                className="p-3.5 rounded-2xl bg-dark-abyss/70 border border-aqua-emerald/20 space-y-2"
-              >
+            {/* XLM */}
+            <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
+                  <Coins className="w-5 h-5 text-[#B9F046]" />
+                </div>
+                <div>
+                  <span className="font-bold text-sm text-white block">Stellar Lumens</span>
+                  <span className="text-xs text-[#8E9893] font-mono">XLM &bull; $0.125</span>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="font-mono font-bold text-sm text-white block">{rawXlm.toLocaleString()} XLM</span>
+                <span className="text-xs text-[#B9F046] font-semibold">+0.23%</span>
+              </div>
+            </div>
+
+            {/* USDC on Stellar */}
+            <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
+                  <span className="text-teal-400 font-extrabold text-xs">$</span>
+                </div>
+                <div>
+                  <span className="font-bold text-sm text-white block">USD Coin</span>
+                  <span className="text-xs text-[#8E9893] font-mono">USDC &bull; $1.00</span>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="font-mono font-bold text-sm text-white block">2,500.00 USDC</span>
+                <span className="text-xs text-gray-400 font-semibold">0.00%</span>
+              </div>
+            </div>
+
+            {/* EURC on Stellar */}
+            <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
+                  <span className="text-blue-400 font-extrabold text-xs">€</span>
+                </div>
+                <div>
+                  <span className="font-bold text-sm text-white block">Euro Coin</span>
+                  <span className="text-xs text-[#8E9893] font-mono">EURC &bull; $1.08</span>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="font-mono font-bold text-sm text-white block">500.00 EURC</span>
+                <span className="text-xs text-[#B9F046] font-semibold">+0.15%</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 2: Active Intents */}
+        {activeTab === 'intents' && (
+          <div className="space-y-2.5">
+            {recentIntents.map((intent) => (
+              <div key={intent.id} className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#1C231F] flex items-center justify-center text-[#B9F046] font-bold text-xs">
                       {intent.token || 'XLM'}
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white font-mono">
+                      <div className="text-sm font-bold text-white font-mono">
                         {intent.amount} {intent.token || 'XLM'}
                       </div>
-                      <div className="text-[10px] text-gray-400">
+                      <div className="text-[11px] text-[#8E9893]">
                         To: {formatShortAddress(intent.receiver)}
                       </div>
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      intent.status === 'executed'
-                        ? 'bg-emerald-500/20 text-emerald-400'
-                        : intent.status === 'pending'
-                        ? 'bg-amber-500/20 text-amber-400'
-                        : 'bg-red-500/20 text-red-400'
-                    }`}>
-                      {intent.status?.toUpperCase()}
-                    </span>
-                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    intent.status === 'executed'
+                      ? 'bg-[#B9F046]/20 text-[#B9F046]'
+                      : intent.status === 'pending'
+                      ? 'bg-amber-400/20 text-amber-400'
+                      : 'bg-red-400/20 text-red-400'
+                  }`}>
+                    {intent.status?.toUpperCase()}
+                  </span>
                 </div>
 
-                {/* Mobile action bar for pending intent */}
                 {intent.status === 'pending' && (
                   <div className="flex justify-end pt-1">
                     <button
                       onClick={() => handleQuickExecute(intent.id)}
                       disabled={executingId === intent.id}
-                      className="px-3 py-1 rounded-lg bg-gradient-to-r from-aqua-emerald to-neon-mint text-dark-abyss font-bold text-[11px] flex items-center space-x-1"
+                      className="px-3.5 py-1.5 rounded-xl bg-[#B9F046] text-[#090C0B] font-extrabold text-xs flex items-center space-x-1"
                     >
                       <Play className="w-3 h-3 fill-current" />
                       <span>{executingId === intent.id ? 'Settling...' : 'Trigger Settle'}</span>
@@ -255,169 +370,435 @@ const Dashboard = () => {
                 )}
               </div>
             ))}
-
-            {recentIntents.length === 0 && (
-              <div className="text-center py-6 text-gray-400 glass-card rounded-2xl">
-                <p className="text-xs">No active intents yet.</p>
-                <Link
-                  to="/create-intent"
-                  className="mt-2 inline-block px-4 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold"
-                >
-                  Create Intent
-                </Link>
-              </div>
-            )}
           </div>
-        </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* 📱 PAXFUL MOBILE CONVERT & KEYPAD MODAL (MODELED EXACTLY ON IMAGE 2)      */}
+        {/* ========================================================================= */}
+        {showConvertModal && (
+          <div className="fixed inset-0 z-50 bg-[#090C0B] flex flex-col justify-between p-5 animate-fade-in safe-area-bottom">
+            {/* Header */}
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <button
+                  onClick={() => setShowConvertModal(false)}
+                  className="w-10 h-10 rounded-full bg-[#141916] border border-white/10 flex items-center justify-center text-white"
+                >
+                  <ChevronLeft className="w-6 h-6 stroke-[2.5]" />
+                </button>
+                <h3 className="text-lg font-black text-white">Convert</h3>
+                <div className="w-10"></div>
+              </div>
+
+              {/* SDEX Live Rate pill */}
+              <div className="text-center mb-5">
+                <span className="text-xs text-[#8E9893] font-mono bg-[#141916] px-3 py-1 rounded-full border border-white/5">
+                  1 {convertFrom} ≈ {convertFrom === 'XLM' ? '0.1250 USDC' : '8.00 XLM'}
+                </span>
+              </div>
+
+              {/* FROM Card */}
+              <div className="p-4 rounded-2xl bg-[#141916] border border-white/[0.06] mb-3">
+                <div className="flex justify-between items-center text-xs text-[#8E9893] mb-1">
+                  <span>From</span>
+                  <span>Balance: {rawXlm.toLocaleString()} {convertFrom}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-8 h-8 rounded-xl bg-[#B9F046] text-[#090C0B] font-black flex items-center justify-center text-sm">
+                      {convertFrom === 'XLM' ? 'X' : '$'}
+                    </div>
+                    <select
+                      value={convertFrom}
+                      onChange={(e) => setConvertFrom(e.target.value)}
+                      className="bg-transparent text-white font-black text-base outline-none cursor-pointer"
+                    >
+                      <option value="XLM" className="bg-[#141916]">XLM</option>
+                      <option value="USDC" className="bg-[#141916]">USDC</option>
+                    </select>
+                  </div>
+                  <div className="text-2xl font-black text-white font-mono">{keypadAmount}</div>
+                </div>
+              </div>
+
+              {/* Swap Button */}
+              <div className="flex justify-center -my-2 relative z-10">
+                <button
+                  onClick={() => {
+                    const temp = convertFrom;
+                    setConvertFrom(convertTo);
+                    setConvertTo(temp);
+                  }}
+                  className="w-9 h-9 rounded-full bg-[#1C231F] border border-white/10 flex items-center justify-center text-[#B9F046] active:scale-95 transition-transform shadow-lg"
+                >
+                  <ArrowRightLeft className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* TO Card */}
+              <div className="p-4 rounded-2xl bg-[#141916] border border-white/[0.06]">
+                <div className="flex justify-between items-center text-xs text-[#8E9893] mb-1">
+                  <span>To</span>
+                  <span>Estimated Output</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-8 h-8 rounded-xl bg-teal-400 text-[#090C0B] font-black flex items-center justify-center text-sm">
+                      {convertTo === 'USDC' ? '$' : 'X'}
+                    </div>
+                    <select
+                      value={convertTo}
+                      onChange={(e) => setConvertTo(e.target.value)}
+                      className="bg-transparent text-white font-black text-base outline-none cursor-pointer"
+                    >
+                      <option value="USDC" className="bg-[#141916]">USDC</option>
+                      <option value="XLM" className="bg-[#141916]">XLM</option>
+                      <option value="EURC" className="bg-[#141916]">EURC</option>
+                    </select>
+                  </div>
+                  <div className="text-2xl font-black text-[#B9F046] font-mono">
+                    {(parseFloat(keypadAmount || 0) * (convertFrom === 'XLM' ? 0.125 : 8)).toFixed(2)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom: Continue Button & Numeric Keypad (Paxful Image 2) */}
+            <div className="space-y-4">
+              <button
+                onClick={handleKeypadConvertSubmit}
+                disabled={isSubmittingSwap}
+                className="w-full py-4 rounded-2xl bg-[#B9F046] active:bg-[#C8F75D] text-[#090C0B] font-black text-base shadow-xl shadow-[#B9F046]/25 transition-all"
+              >
+                {isSubmittingSwap ? 'Executing on SDEX...' : 'Continue'}
+              </button>
+
+              {/* Numeric Keypad */}
+              <div className="grid grid-cols-3 gap-y-2 gap-x-6 text-center max-w-xs mx-auto py-2">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+                  <button
+                    key={num}
+                    onClick={() => handleKeypadPress(num.toString())}
+                    className="py-3 text-2xl font-bold text-white active:bg-white/10 rounded-2xl transition-colors font-mono"
+                  >
+                    {num}
+                  </button>
+                ))}
+                <button
+                  onClick={() => handleKeypadPress('.')}
+                  className="py-3 text-2xl font-bold text-white active:bg-white/10 rounded-2xl transition-colors font-mono"
+                >
+                  .
+                </button>
+                <button
+                  onClick={() => handleKeypadPress('0')}
+                  className="py-3 text-2xl font-bold text-white active:bg-white/10 rounded-2xl transition-colors font-mono"
+                >
+                  0
+                </button>
+                <button
+                  onClick={() => handleKeypadPress('back')}
+                  className="py-3 flex items-center justify-center text-white active:bg-white/10 rounded-2xl transition-colors"
+                >
+                  <Delete className="w-6 h-6 text-[#8E9893]" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ========================================================================= */}
-      {/* 💻 DESKTOP VIEW (EXPANSIVE MULTI-COLUMN COMMAND CENTER)                     */}
+      {/* 💻 DESKTOP VIEW: MODELED DIRECTLY ON CRYPTFY (IMAGE 1)                     */}
       {/* ========================================================================= */}
-      <div className="hidden md:block space-y-6">
-        {/* Welcome Card */}
-        <div className="glass-card p-6 rounded-3xl relative overflow-hidden">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center space-x-2 mb-1">
-                <span className="text-xs bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono font-medium">
-                  STELLAR TESTNET
-                </span>
-                <span className="text-xs text-gray-400 font-mono">Ledger #{networkStats.lastBlock || '5129480'}</span>
-              </div>
-              <h1 className="text-3xl font-extrabold bg-gradient-to-r from-aqua-emerald via-neon-mint to-teal-300 bg-clip-text text-transparent">
-                KPay Intent Command Center
-              </h1>
-              <p className="text-sm text-gray-300 mt-1 max-w-xl">
-                Connected Key: <span className="text-emerald-400 font-mono select-all">{user.address}</span>
-              </p>
-            </div>
-
-            <div className="flex items-center space-x-3">
-              <button
-                onClick={handleFaucet}
-                disabled={funding}
-                className="px-4 py-2.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 border border-teal-500/30 text-sm font-semibold transition-all flex items-center space-x-1.5"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>{funding ? 'Funding...' : 'Claim 10k XLM'}</span>
+      <div className="hidden lg:grid grid-cols-12 gap-6 items-start">
+        {/* CENTER COLUMN (8 cols): Portfolio Summary & Top Assets / Intents */}
+        <div className="col-span-8 space-y-6">
+          {/* Portfolio Summary Card (with large glowing chart on right) */}
+          <div className="p-6 rounded-3xl bg-[#141916] border border-white/[0.06] relative overflow-hidden">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-bold text-white tracking-wide">Portfolio summary</span>
+              <button className="text-[#8E9893] hover:text-white">
+                <MoreVertical className="w-4 h-4" />
               </button>
-              <Link
-                to="/create-intent"
-                className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-aqua-emerald to-neon-mint text-dark-abyss font-bold text-sm shadow-lg hover:opacity-90 transition-all"
-              >
-                <Zap className="w-4 h-4" />
-                <span>Create Intent</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
             </div>
-          </div>
-        </div>
 
-        {/* Network Stats Grid */}
-        <div className="grid grid-cols-4 gap-4">
-          <div className="glass-card p-4 rounded-2xl text-center">
-            <div className="text-2xl font-black text-neon-mint font-mono">
-              {networkStats.gasPrice.current || 100} Stroops
-            </div>
-            <div className="text-xs text-gray-400 mt-0.5">Stellar Base Fee</div>
-          </div>
-          <div className="glass-card p-4 rounded-2xl text-center">
-            <div className="text-2xl font-black text-aqua-emerald font-mono">
-              {analytics.totalIntents}
-            </div>
-            <div className="text-xs text-gray-400 mt-0.5">Total Intents</div>
-          </div>
-          <div className="glass-card p-4 rounded-2xl text-center">
-            <div className="text-2xl font-black text-amber-400 font-mono">
-              {analytics.averageConfidence}%
-            </div>
-            <div className="text-xs text-gray-400 mt-0.5">Swarm Confidence</div>
-          </div>
-          <div className="glass-card p-4 rounded-2xl text-center">
-            <div className="text-2xl font-black text-white font-mono">
-              {analytics.totalVolume} <span className="text-xs text-emerald-400 font-normal">XLM</span>
-            </div>
-            <div className="text-xs text-gray-400 mt-0.5">Automated Volume</div>
-          </div>
-        </div>
-
-        {/* Dual Column Command Grid */}
-        <div className="grid grid-cols-3 gap-6">
-          {/* Left Column (2 spans): Recent Intents */}
-          <div className="col-span-2 glass-card p-6 rounded-3xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Layers className="w-5 h-5 text-emerald-400" />
-                <h2 className="text-xl font-bold text-white">Active Payment Intents</h2>
+            <div className="grid grid-cols-12 gap-4 items-center">
+              {/* Left stats */}
+              <div className="col-span-6 space-y-2">
+                <span className="text-xs text-[#8E9893] block">Current balance (USDT/XLM)</span>
+                <div className="text-4xl font-extrabold text-white tracking-tight font-mono">
+                  ${usdValue}
+                </div>
+                <div className="flex items-center space-x-2 text-xs">
+                  <span className="px-2 py-0.5 rounded-full bg-[#B9F046]/15 text-[#B9F046] font-bold font-mono">
+                    ▲ 0.23% (1d)
+                  </span>
+                  <span className="text-[#8E9893] font-mono">+{rawXlm.toLocaleString()} XLM</span>
+                </div>
               </div>
-              <Link to="/active-intents" className="text-xs text-emerald-400 hover:underline">
-                View All ({recentIntents.length})
-              </Link>
-            </div>
 
-            <div className="space-y-3">
-              {recentIntents.slice(0, 3).map((intent) => (
-                <IntentCard key={intent.id} intent={intent} />
-              ))}
-
-              {recentIntents.length === 0 && (
-                <div className="text-center py-10 text-gray-400">
-                  <p className="text-sm">No payment intents found yet.</p>
-                  <Link
-                    to="/create-intent"
-                    className="mt-3 inline-block px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30 transition-all"
-                  >
-                    Create your first intent
-                  </Link>
-                </div>
-              )}
+              {/* Right glowing chart (Cryptfy style) */}
+              <div className="col-span-6 flex justify-end">
+                <svg width="260" height="90" viewBox="0 0 260 90" className="overflow-visible">
+                  <defs>
+                    <linearGradient id="desktopGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#B9F046" stopOpacity="0.35" />
+                      <stop offset="100%" stopColor="#B9F046" stopOpacity="0.0" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M 0 60 Q 35 25, 70 50 T 140 30 T 200 15 L 260 25 L 260 90 L 0 90 Z"
+                    fill="url(#desktopGrad)"
+                  />
+                  <path
+                    d="M 0 60 Q 35 25, 70 50 T 140 30 T 200 15 L 260 25"
+                    fill="none"
+                    stroke="#B9F046"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                  {/* Glowing end node */}
+                  <circle cx="200" cy="15" r="5" fill="#B9F046" className="animate-ping opacity-75" />
+                  <circle cx="200" cy="15" r="4" fill="#B9F046" />
+                </svg>
+              </div>
             </div>
           </div>
 
-          {/* Right Column (1 span): Swarm Telemetry & Gauge */}
-          <div className="glass-card p-6 rounded-3xl space-y-4 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-2">
-                  <Cpu className="w-5 h-5 text-emerald-400" />
-                  <h3 className="font-bold text-white">Swarm Radar</h3>
+          {/* Top assets & Active Intents Card */}
+          <div className="p-6 rounded-3xl bg-[#141916] border border-white/[0.06] space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white tracking-wide">Top Stellar Assets & Intents</h3>
+              <Link to="/active-intents" className="text-xs text-[#B9F046] hover:underline font-semibold">
+                see all ({recentIntents.length})
+              </Link>
+            </div>
+
+            {/* Asset Row 1: Stellar XLM */}
+            <div className="p-3.5 rounded-2xl bg-[#101412] border border-white/[0.03] flex items-center justify-between hover:border-white/[0.08] transition-all">
+              <div className="flex items-center space-x-3 w-48">
+                <div className="w-10 h-10 rounded-xl bg-[#18201C] flex items-center justify-center text-[#B9F046] font-bold">
+                  <Coins className="w-5 h-5" />
                 </div>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold font-mono">
-                  25 BOTS ACTIVE
+                <div>
+                  <span className="font-bold text-sm text-white block">Stellar</span>
+                  <span className="text-xs text-[#8E9893]">XLM &bull; $0.125</span>
+                </div>
+              </div>
+
+              {/* Holdings */}
+              <div className="text-right w-36">
+                <span className="font-mono font-bold text-sm text-white block">{rawXlm.toLocaleString()}</span>
+                <span className="text-[11px] text-[#B9F046] font-semibold">▲ 0.23%</span>
+              </div>
+
+              {/* Sparkline Curve */}
+              <div className="w-28 flex justify-center">
+                <svg width="70" height="24" viewBox="0 0 70 24">
+                  <path d="M 0 18 Q 15 5, 35 14 T 70 6" fill="none" stroke="#B9F046" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </div>
+
+              <div className="w-28 text-right">
+                <span className="text-xs font-mono text-white">${usdValue}</span>
+              </div>
+            </div>
+
+            {/* Asset Row 2: USDC */}
+            <div className="p-3.5 rounded-2xl bg-[#101412] border border-white/[0.03] flex items-center justify-between hover:border-white/[0.08] transition-all">
+              <div className="flex items-center space-x-3 w-48">
+                <div className="w-10 h-10 rounded-xl bg-[#18201C] flex items-center justify-center text-teal-400 font-extrabold text-sm">
+                  $
+                </div>
+                <div>
+                  <span className="font-bold text-sm text-white block">USD Coin</span>
+                  <span className="text-xs text-[#8E9893]">USDC &bull; $1.00</span>
+                </div>
+              </div>
+
+              <div className="text-right w-36">
+                <span className="font-mono font-bold text-sm text-white block">2,500.00</span>
+                <span className="text-[11px] text-[#8E9893] font-semibold">0.00%</span>
+              </div>
+
+              <div className="w-28 flex justify-center">
+                <svg width="70" height="24" viewBox="0 0 70 24">
+                  <path d="M 0 12 L 70 12" fill="none" stroke="#8E9893" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </div>
+
+              <div className="w-28 text-right">
+                <span className="text-xs font-mono text-white">$2,500.00</span>
+              </div>
+            </div>
+
+            {/* Active Intents Preview List */}
+            <div className="pt-2 space-y-2.5">
+              <span className="text-xs font-bold text-[#8E9893] uppercase tracking-wider block">
+                Pending Automation Queue
+              </span>
+              {recentIntents.slice(0, 2).map((intent) => (
+                <div key={intent.id} className="p-3 rounded-2xl bg-[#101412] border border-white/[0.04] flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-lg bg-[#B9F046]/10 text-[#B9F046] flex items-center justify-center font-bold text-xs">
+                      {intent.token || 'XLM'}
+                    </div>
+                    <div>
+                      <span className="text-xs font-bold text-white block">
+                        Send {intent.amount} {intent.token} ➔ {intent.destToken || intent.token}
+                      </span>
+                      <span className="text-[10px] text-[#8E9893]">
+                        To: {formatShortAddress(intent.receiver)} &bull; Trigger: {intent.conditionType}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#B9F046]/20 text-[#B9F046]">
+                      {intent.status?.toUpperCase()}
+                    </span>
+                    {intent.status === 'pending' && (
+                      <button
+                        onClick={() => handleQuickExecute(intent.id)}
+                        disabled={executingId === intent.id}
+                        className="px-2.5 py-1 rounded-lg bg-[#B9F046] text-[#090C0B] font-extrabold text-[11px]"
+                      >
+                        {executingId === intent.id ? '...' : 'Settle'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN (4 cols): Swap & Intent Settlement Panel (Image 1 Right Side) */}
+        <div className="col-span-4 p-6 rounded-3xl bg-[#141916] border border-white/[0.06] space-y-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-extrabold text-white tracking-tight">Swap & Intent</h3>
+            <span className="text-[10px] bg-[#B9F046]/15 text-[#B9F046] px-2 py-0.5 rounded-full font-mono font-bold">
+              SDEX LIVE
+            </span>
+          </div>
+
+          <form onSubmit={handleQuickSwapSubmit} className="space-y-4">
+            {/* FROM CARD */}
+            <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[#8E9893] font-semibold">FROM:</span>
+                <span className="font-mono text-[11px] text-[#8E9893] bg-black/30 px-2 py-0.5 rounded-full">
+                  {formatShortAddress(user.address)}
                 </span>
               </div>
 
-              <div className="py-2 flex justify-center">
-                <SwarmConfidenceIndicator confidence={analytics.averageConfidence} size="medium" />
+              <div className="flex items-center justify-between text-[11px] text-[#8E9893]">
+                <span>Available: {rawXlm.toLocaleString()}</span>
+                <button
+                  type="button"
+                  onClick={() => setSwapForm({ ...swapForm, amount: user.balance ? parseFloat(user.balance).toString() : '100' })}
+                  className="text-[#B9F046] font-bold hover:underline"
+                >
+                  MAX
+                </button>
               </div>
 
-              <div className="mt-4 space-y-2 text-xs bg-dark-abyss/40 p-3 rounded-2xl border border-white/5">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Stellar Base Fee</span>
-                  <span className="text-emerald-400 font-mono font-bold">100 Stroops</span>
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center space-x-2">
+                  <div className="w-7 h-7 rounded-lg bg-[#B9F046] flex items-center justify-center text-[#090C0B] font-bold text-xs">
+                    {swapForm.fromAsset === 'XLM' ? 'X' : '$'}
+                  </div>
+                  <select
+                    value={swapForm.fromAsset}
+                    onChange={(e) => setSwapForm({ ...swapForm, fromAsset: e.target.value })}
+                    className="bg-transparent text-white font-bold text-sm outline-none cursor-pointer"
+                  >
+                    <option value="XLM" className="bg-[#141916] text-white">XLM</option>
+                    <option value="USDC" className="bg-[#141916] text-white">USDC</option>
+                  </select>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Ledger Finality</span>
-                  <span className="text-emerald-400 font-mono font-bold">~5.0s</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Fees Saved</span>
-                  <span className="text-emerald-400 font-mono font-bold">{analytics.gasSaved}</span>
-                </div>
+
+                <input
+                  type="number"
+                  step="any"
+                  value={swapForm.amount}
+                  onChange={(e) => setSwapForm({ ...swapForm, amount: e.target.value })}
+                  placeholder="0.00"
+                  className="w-28 text-right bg-transparent text-xl font-bold font-mono text-white outline-none"
+                  required
+                />
               </div>
             </div>
 
-            <div className="pt-2">
-              <Link
-                to="/create-intent"
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-aqua-emerald to-neon-mint text-dark-abyss font-bold text-xs flex items-center justify-center space-x-1.5 shadow-md hover:opacity-90 transition-all"
+            {/* Switch icon */}
+            <div className="flex justify-center -my-2 relative z-10">
+              <button
+                type="button"
+                onClick={() => setSwapForm({
+                  ...swapForm,
+                  fromAsset: swapForm.toAsset,
+                  toAsset: swapForm.fromAsset
+                })}
+                className="w-8 h-8 rounded-full bg-[#18201C] border border-white/10 flex items-center justify-center text-[#B9F046] hover:scale-110 transition-transform"
               >
-                <span>Launch New Intent</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+              </button>
             </div>
-          </div>
+
+            {/* TO CARD */}
+            <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[#8E9893] font-semibold">TO:</span>
+                <span className="font-mono text-[11px] text-[#8E9893] bg-black/30 px-2 py-0.5 rounded-full">
+                  {formatShortAddress(swapForm.receiver)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-[#8E9893]">
+                <span>You receive / settle:</span>
+                <span className="text-[#B9F046]">Est. SDEX rate</span>
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center space-x-2">
+                  <div className="w-7 h-7 rounded-lg bg-teal-400 flex items-center justify-center text-[#090C0B] font-bold text-xs">
+                    {swapForm.toAsset === 'USDC' ? '$' : 'X'}
+                  </div>
+                  <select
+                    value={swapForm.toAsset}
+                    onChange={(e) => setSwapForm({ ...swapForm, toAsset: e.target.value })}
+                    className="bg-transparent text-white font-bold text-sm outline-none cursor-pointer"
+                  >
+                    <option value="USDC" className="bg-[#141916] text-white">USDC</option>
+                    <option value="XLM" className="bg-[#141916] text-white">XLM</option>
+                    <option value="EURC" className="bg-[#141916] text-white">EURC</option>
+                  </select>
+                </div>
+
+                <div className="text-xl font-bold font-mono text-white">
+                  {(parseFloat(swapForm.amount || 0) * (swapForm.fromAsset === 'XLM' ? 0.125 : 8)).toFixed(2)}
+                </div>
+              </div>
+            </div>
+
+            {/* Fee & Rate Summary (Cryptfy style) */}
+            <div className="text-xs text-[#8E9893] flex justify-between px-1">
+              <span>1 {swapForm.fromAsset} ≈ {swapForm.fromAsset === 'XLM' ? '0.125 USDC' : '8 XLM'}</span>
+              <span className="text-white font-mono font-semibold">FEE: 100 Stroops (~$0.00001)</span>
+            </div>
+
+            {/* Confirm Button */}
+            <button
+              type="submit"
+              disabled={isSubmittingSwap}
+              className="w-full py-4 rounded-2xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] font-extrabold text-base flex items-center justify-center space-x-2 shadow-xl shadow-[#B9F046]/20 transition-all"
+            >
+              <span>{isSubmittingSwap ? 'Registering Intent...' : 'Confirm Intent / Swap'}</span>
+              <ArrowRight className="w-4 h-4 stroke-[3]" />
+            </button>
+          </form>
         </div>
       </div>
     </div>

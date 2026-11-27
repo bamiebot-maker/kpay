@@ -9,16 +9,16 @@ const History = () => {
   const historyIntents = state.recentIntents.filter(intent => intent.status !== 'pending');
 
   return (
-    <div className="space-y-4 sm:space-y-6 max-w-3xl mx-auto">
+    <div className="space-y-4 sm:space-y-6 max-w-3xl mx-auto pb-12">
       {/* Header */}
-      <div className="glass-card p-4 sm:p-6 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-5 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center space-x-2 text-xs text-emerald-400 font-mono mb-1">
+          <div className="flex items-center space-x-2 text-xs text-[#B9F046] font-mono mb-1">
             <HistoryIcon className="w-3.5 h-3.5" />
             <span>STELLAR SETTLEMENT AUDIT LOG</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-white">Execution History</h1>
-          <p className="text-xs sm:text-sm text-gray-300 mt-0.5">
+          <p className="text-xs sm:text-sm text-[#8E9893] mt-0.5">
             Immutable log of executed and cancelled payment intents.
           </p>
         </div>
@@ -27,10 +27,10 @@ const History = () => {
           href="https://stellar.expert/explorer/testnet"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-white/10 hover:border-aqua-emerald/40 text-gray-300 hover:text-white text-xs font-mono transition-all self-start sm:self-auto"
+          className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl border border-white/[0.08] hover:border-[#B9F046]/40 text-[#8E9893] hover:text-white text-xs font-mono transition-all self-start sm:self-auto"
         >
           <span>Stellar.Expert</span>
-          <ExternalLink className="w-3 h-3" />
+          <ExternalLink className="w-3 h-3 text-[#B9F046]" />
         </a>
       </div>
 
@@ -41,15 +41,15 @@ const History = () => {
         ))}
 
         {historyIntents.length === 0 && (
-          <div className="glass-card p-8 rounded-3xl text-center text-gray-400">
-            <HistoryIcon className="w-10 h-10 text-gray-500 mx-auto mb-2 opacity-60" />
-            <p className="text-sm font-semibold text-gray-300">No past transactions found yet</p>
-            <p className="text-xs text-gray-400 mt-1">
+          <div className="p-8 rounded-3xl bg-[#141916] border border-white/[0.06] text-center text-[#8E9893]">
+            <HistoryIcon className="w-10 h-10 text-gray-600 mx-auto mb-2 opacity-60" />
+            <p className="text-sm font-semibold text-white">No past transactions found yet</p>
+            <p className="text-xs text-[#8E9893] mt-1">
               Executed or cancelled intents will be archived here with immutable proof.
             </p>
             <Link
               to="/create-intent"
-              className="mt-4 inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-aqua-emerald to-neon-mint text-dark-abyss text-xs font-bold hover:opacity-90 transition-all"
+              className="mt-4 inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-[#B9F046] text-[#090C0B] text-xs font-extrabold hover:bg-[#C8F75D] transition-all"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>Create New Intent</span>

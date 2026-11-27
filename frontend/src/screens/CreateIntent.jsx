@@ -127,27 +127,27 @@ const CreateIntent = () => {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 max-w-2xl mx-auto">
+    <div className="space-y-4 sm:space-y-6 max-w-2xl mx-auto pb-12">
       {/* Header */}
-      <div className="glass-card p-4 sm:p-6 rounded-3xl">
-        <div className="flex items-center space-x-2 mb-1">
-          <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono font-medium">
+      <div className="p-5 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06]">
+        <div className="flex items-center space-x-2 mb-2">
+          <span className="text-[10px] bg-[#B9F046]/15 text-[#B9F046] px-2.5 py-0.5 rounded-full font-mono font-bold">
             STELLAR & SOROBAN
           </span>
-          <span className="text-[10px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded-full font-mono font-medium">
+          <span className="text-[10px] bg-white/10 text-gray-300 px-2.5 py-0.5 rounded-full font-mono font-bold">
             SDEX PATH PAYMENTS
           </span>
         </div>
         <h1 className="text-xl sm:text-2xl font-black text-white">Create Stellar Payment Intent</h1>
-        <p className="text-xs sm:text-sm text-gray-300 mt-1">
+        <p className="text-xs sm:text-sm text-[#8E9893] mt-1">
           State your payment parameters. KPay's 25-bot swarm evaluates Stellar ledger health, SDEX liquidity, and surge pricing to execute autonomously.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="glass-card p-4 sm:p-6 rounded-3xl space-y-4 sm:space-y-5">
+      <form onSubmit={handleSubmit} className="p-5 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06] space-y-5">
         {/* Presets */}
         <div>
-          <label className="block text-xs font-semibold text-gray-300 mb-1.5 uppercase">
+          <label className="block text-xs font-bold text-[#8E9893] mb-2 uppercase tracking-wider">
             Quick Demo Presets
           </label>
           <div className="flex flex-wrap gap-2">
@@ -156,10 +156,10 @@ const CreateIntent = () => {
                 key={p.label}
                 type="button"
                 onClick={() => handleInputChange('receiver', p.address)}
-                className={`text-xs px-3 py-1.5 rounded-xl border transition-all font-medium ${
+                className={`text-xs px-3.5 py-2 rounded-xl border transition-all font-semibold ${
                   formData.receiver === p.address
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50'
-                    : 'bg-dark-abyss/60 text-gray-400 border-white/10 hover:text-white'
+                    ? 'bg-[#B9F046] text-[#090C0B] border-[#B9F046]'
+                    : 'bg-[#101412] text-[#8E9893] border-white/[0.06] hover:text-white hover:border-white/20'
                 }`}
               >
                 {p.label}
@@ -170,7 +170,7 @@ const CreateIntent = () => {
 
         {/* Recipient Address */}
         <div>
-          <label className="block text-xs font-semibold text-gray-300 mb-1.5 uppercase">
+          <label className="block text-xs font-bold text-[#8E9893] mb-2 uppercase tracking-wider">
             Recipient Stellar Public Key (G...)
           </label>
           <input
@@ -178,19 +178,21 @@ const CreateIntent = () => {
             value={formData.receiver}
             onChange={(e) => handleInputChange('receiver', e.target.value)}
             placeholder="GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
-            className="w-full px-3.5 py-2.5 sm:py-3 bg-dark-abyss/80 border border-aqua-emerald/30 rounded-xl text-white font-mono text-xs sm:text-sm focus:border-aqua-emerald focus:ring-1 focus:ring-aqua-emerald outline-none transition-all"
+            className="w-full px-4 py-3 bg-[#101412] border border-white/[0.08] rounded-2xl text-white font-mono text-xs sm:text-sm focus:border-[#B9F046] focus:ring-1 focus:ring-[#B9F046] outline-none transition-all"
             required
           />
         </div>
 
         {/* Cross-Asset SDEX Path Payment Toggle */}
-        <div className="p-3.5 rounded-2xl bg-dark-abyss/50 border border-white/10 space-y-3">
+        <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.05] space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <ArrowRightLeft className="w-4 h-4 text-emerald-400" />
+            <div className="flex items-center space-x-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#1C231F] flex items-center justify-center text-[#B9F046]">
+                <ArrowRightLeft className="w-4 h-4" />
+              </div>
               <div>
                 <span className="text-xs font-bold text-white block">Cross-Asset Path Payment (SDEX)</span>
-                <span className="text-[10px] text-gray-400 block">Pay with one asset, recipient automatically receives another</span>
+                <span className="text-[10px] text-[#8E9893] block">Pay with one asset, recipient automatically receives another</span>
               </div>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
@@ -200,14 +202,14 @@ const CreateIntent = () => {
                 onChange={(e) => handleInputChange('isPathPayment', e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-dark-abyss peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+              <div className="w-11 h-6 bg-[#1C231F] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#B9F046]"></div>
             </label>
           </div>
 
           {/* Amount and Asset selection */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label className="block text-[11px] font-semibold text-gray-300 mb-1 uppercase">
+              <label className="block text-[11px] font-bold text-[#8E9893] mb-1.5 uppercase">
                 {formData.isPathPayment ? 'You Send' : 'Amount & Asset'}
               </label>
               <div className="flex space-x-2">
@@ -218,13 +220,13 @@ const CreateIntent = () => {
                   value={formData.amount}
                   onChange={(e) => handleInputChange('amount', e.target.value)}
                   placeholder="100.00"
-                  className="w-2/3 px-3 py-2 bg-dark-abyss border border-aqua-emerald/30 rounded-xl text-white font-mono text-sm outline-none"
+                  className="w-2/3 px-3.5 py-2.5 bg-[#161C18] border border-white/[0.08] rounded-xl text-white font-mono text-sm outline-none focus:border-[#B9F046]"
                   required
                 />
                 <select
                   value={formData.token}
                   onChange={(e) => handleInputChange('token', e.target.value)}
-                  className="w-1/3 px-2 py-2 bg-dark-abyss border border-aqua-emerald/30 rounded-xl text-white font-semibold text-xs outline-none"
+                  className="w-1/3 px-2 py-2.5 bg-[#161C18] border border-white/[0.08] rounded-xl text-white font-bold text-xs outline-none cursor-pointer"
                 >
                   <option value="XLM">XLM</option>
                   <option value="USDC">USDC</option>
@@ -235,28 +237,28 @@ const CreateIntent = () => {
 
             {formData.isPathPayment ? (
               <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1 uppercase">
+                <label className="block text-[11px] font-bold text-[#8E9893] mb-1.5 uppercase">
                   Recipient Receives
                 </label>
-                <div className="flex items-center space-x-2 h-[42px] px-3 bg-dark-abyss border border-teal-500/30 rounded-xl">
+                <div className="flex items-center space-x-2 h-[44px] px-3 bg-[#161C18] border border-white/[0.08] rounded-xl">
                   <select
                     value={formData.destToken}
                     onChange={(e) => handleInputChange('destToken', e.target.value)}
-                    className="bg-transparent text-emerald-400 font-bold text-xs outline-none w-full"
+                    className="bg-transparent text-[#B9F046] font-bold text-xs outline-none w-full cursor-pointer"
                   >
-                    <option value="USDC">USDC (Stellar Stablecoin)</option>
-                    <option value="EURC">EURC (Stellar Euro)</option>
-                    <option value="XLM">XLM (Native Lumens)</option>
+                    <option value="USDC" className="bg-[#141916] text-white">USDC (Stellar Stablecoin)</option>
+                    <option value="EURC" className="bg-[#141916] text-white">EURC (Stellar Euro)</option>
+                    <option value="XLM" className="bg-[#141916] text-white">XLM (Native Lumens)</option>
                   </select>
                 </div>
               </div>
             ) : (
               <div>
-                <label className="block text-[11px] font-semibold text-gray-300 mb-1 uppercase">
+                <label className="block text-[11px] font-bold text-[#8E9893] mb-1.5 uppercase">
                   Settlement Network
                 </label>
-                <div className="h-[42px] px-3 bg-dark-abyss/60 border border-white/5 rounded-xl flex items-center">
-                  <span className="text-xs text-emerald-400 font-mono font-medium">Stellar Consensus (~5s finality)</span>
+                <div className="h-[44px] px-3.5 bg-[#161C18] border border-white/[0.04] rounded-xl flex items-center">
+                  <span className="text-xs text-[#B9F046] font-mono font-bold">Stellar Consensus (~5s finality)</span>
                 </div>
               </div>
             )}
@@ -264,7 +266,7 @@ const CreateIntent = () => {
 
           {/* Route path preview */}
           {formData.isPathPayment && pathPreview && (
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300 flex items-center justify-between">
+            <div className="p-3 rounded-xl bg-[#B9F046]/10 border border-[#B9F046]/20 text-xs text-[#B9F046] flex items-center justify-between">
               <span>Path: {pathPreview.route}</span>
               <span className="font-mono font-bold text-[11px]">Est. Fee: 100 Stroops</span>
             </div>
@@ -272,12 +274,14 @@ const CreateIntent = () => {
         </div>
 
         {/* Claim Predicate Self-Reclaim Safeguard */}
-        <div className="p-3.5 rounded-2xl bg-dark-abyss/50 border border-white/10 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <ShieldCheck className="w-4 h-4 text-teal-400" />
+        <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.05] flex items-center justify-between">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#1C231F] flex items-center justify-center text-[#B9F046]">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
             <div>
               <span className="text-xs font-bold text-white block">Stellar Claimable Balance Escrow</span>
-              <span className="text-[10px] text-gray-400 block">Funds automatically return to sender if unclaimed within 30 days</span>
+              <span className="text-[10px] text-[#8E9893] block">Funds automatically return to sender if unclaimed within 30 days</span>
             </div>
           </div>
           <label className="relative inline-flex items-center cursor-pointer">
@@ -287,29 +291,29 @@ const CreateIntent = () => {
               onChange={(e) => handleInputChange('isClaimableBalance', e.target.checked)}
               className="sr-only peer"
             />
-            <div className="w-10 h-5 bg-dark-abyss peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-500"></div>
+            <div className="w-11 h-6 bg-[#1C231F] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#B9F046]"></div>
           </label>
         </div>
 
         {/* Execution Condition */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-300 mb-1.5 uppercase">
+            <label className="block text-xs font-bold text-[#8E9893] mb-2 uppercase tracking-wider">
               Trigger Condition
             </label>
             <select
               value={formData.conditionType}
               onChange={(e) => handleInputChange('conditionType', e.target.value)}
-              className="w-full px-3.5 py-2.5 sm:py-3 bg-dark-abyss/80 border border-aqua-emerald/30 rounded-xl text-white font-semibold text-sm focus:border-aqua-emerald focus:ring-1 focus:ring-aqua-emerald outline-none transition-all"
+              className="w-full px-4 py-3 bg-[#101412] border border-white/[0.08] rounded-2xl text-white font-bold text-sm focus:border-[#B9F046] outline-none transition-all cursor-pointer"
             >
-              <option value="time">Time-Lock Execution</option>
-              <option value="fee">Stellar Base Fee (Stroops)</option>
-              <option value="manual">Manual On-Demand</option>
+              <option value="time" className="bg-[#141916]">Time-Lock Execution</option>
+              <option value="fee" className="bg-[#141916]">Stellar Base Fee (Stroops)</option>
+              <option value="manual" className="bg-[#141916]">Manual On-Demand</option>
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-300 mb-1.5 uppercase">
+            <label className="block text-xs font-bold text-[#8E9893] mb-2 uppercase tracking-wider">
               {formData.conditionType === 'time'
                 ? 'Execution Timestamp'
                 : formData.conditionType === 'fee'
@@ -321,7 +325,7 @@ const CreateIntent = () => {
                 type="datetime-local"
                 value={formData.conditionValue}
                 onChange={(e) => handleInputChange('conditionValue', e.target.value)}
-                className="w-full px-3.5 py-2.5 sm:py-3 bg-dark-abyss/80 border border-aqua-emerald/30 rounded-xl text-white text-xs sm:text-sm focus:border-aqua-emerald focus:ring-1 focus:ring-aqua-emerald outline-none transition-all"
+                className="w-full px-4 py-3 bg-[#101412] border border-white/[0.08] rounded-2xl text-white text-xs sm:text-sm focus:border-[#B9F046] outline-none transition-all"
                 required
               />
             ) : formData.conditionType === 'fee' ? (
@@ -332,7 +336,7 @@ const CreateIntent = () => {
                 value={formData.conditionValue || '120'}
                 onChange={(e) => handleInputChange('conditionValue', e.target.value)}
                 placeholder="120"
-                className="w-full px-3.5 py-2.5 sm:py-3 bg-dark-abyss/80 border border-aqua-emerald/30 rounded-xl text-white font-mono text-sm focus:border-aqua-emerald focus:ring-1 focus:ring-aqua-emerald outline-none transition-all"
+                className="w-full px-4 py-3 bg-[#101412] border border-white/[0.08] rounded-2xl text-white font-mono text-sm focus:border-[#B9F046] outline-none transition-all"
                 required
               />
             ) : (
@@ -340,7 +344,7 @@ const CreateIntent = () => {
                 type="text"
                 disabled
                 value="Instant or Operator Trigger"
-                className="w-full px-3.5 py-2.5 sm:py-3 bg-dark-abyss/40 border border-white/10 rounded-xl text-gray-400 text-xs sm:text-sm outline-none"
+                className="w-full px-4 py-3 bg-[#101412]/50 border border-white/[0.04] rounded-2xl text-[#8E9893] text-xs sm:text-sm outline-none"
               />
             )}
           </div>
@@ -348,19 +352,19 @@ const CreateIntent = () => {
 
         {/* Real-Time Swarm Analysis Card */}
         {swarmAnalysis && (
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-dark-abyss/60 border border-aqua-emerald/20 flex items-center justify-between gap-3">
-            <div className="flex items-start space-x-2.5">
-              <Sparkles className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+          <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.06] flex items-center justify-between gap-3">
+            <div className="flex items-start space-x-3">
+              <Sparkles className="w-5 h-5 text-[#B9F046] flex-shrink-0 mt-0.5" />
               <div>
                 <div className="flex items-center space-x-2">
                   <span className="text-xs font-bold text-white">25-Bot Swarm Recommendation</span>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                    swarmAnalysis.confidence >= 80 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'
+                    swarmAnalysis.confidence >= 80 ? 'bg-[#B9F046]/20 text-[#B9F046]' : 'bg-amber-500/20 text-amber-400'
                   }`}>
                     {swarmAnalysis.confidence}% Confidence
                   </span>
                 </div>
-                <p className="text-xs text-gray-300 mt-0.5">{swarmAnalysis.reason}</p>
+                <p className="text-xs text-[#8E9893] mt-0.5">{swarmAnalysis.reason}</p>
               </div>
             </div>
           </div>
@@ -370,16 +374,16 @@ const CreateIntent = () => {
         <button
           type="submit"
           disabled={isCreating || !swarmAnalysis?.recommended}
-          className="w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-aqua-emerald to-neon-mint text-dark-abyss font-black text-sm sm:text-base hover:opacity-95 shadow-lg shadow-emerald-500/20 transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
+          className="w-full py-4 rounded-2xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] font-black text-base shadow-xl shadow-[#B9F046]/25 transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
         >
           {isCreating ? (
             <>
-              <div className="w-5 h-5 border-2 border-dark-abyss border-t-transparent rounded-full animate-spin"></div>
+              <div className="w-5 h-5 border-2 border-[#090C0B] border-t-transparent rounded-full animate-spin"></div>
               <span>Registering on Stellar & Soroban...</span>
             </>
           ) : (
             <>
-              <Zap className="w-5 h-5" />
+              <Zap className="w-5 h-5 fill-current" />
               <span>Create Autonomous Intent</span>
             </>
           )}
