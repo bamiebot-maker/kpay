@@ -1,114 +1,173 @@
-﻿import React, { useContext } from 'react';
+import React, { useContext, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
+import { Clock, Play, X, PlusCircle, ExternalLink, Sparkles } from 'lucide-react';
 
 const ActiveIntents = () => {
-  const { state, executeIntent } = useContext(AppContext);
-  
-  // Get pending intents from context
+  const { state, executeIntent, cancelIntent } = useContext(AppContext);
+  const [processingId, setProcessingId] = useState(null);
+
   const activeIntents = state.recentIntents.filter(intent => intent.status === 'pending');
 
-  const handleExecuteIntent = async (intentId) => {
-    if (window.confirm('Are you sure you want to execute this intent now?')) {
+  const handleExecute = async (intentId) => {
+    if (window.confirm('Trigger immediate execution of this intent on Stellar?')) {
+      setProcessingId(intentId);
       try {
         const result = await executeIntent(intentId);
         if (result.success) {
-          alert('Intent executed successfully!');
+          alert('✅ Intent executed successfully on Stellar!');
         } else {
-          alert(result.error || 'Failed to execute intent');
+          alert(result.error || 'Execution failed');
         }
       } catch (error) {
         console.error('Error executing intent:', error);
-        alert('Failed to execute intent. Please try again.');
+        alert('Execution failed. Please try again.');
+      } finally {
+        setProcessingId(null);
       }
     }
   };
 
-  const handleCancelIntent = (intentId) => {
-    if (window.confirm('Are you sure you want to cancel this intent?')) {
-      // Update intent status to cancelled
-      // You'll need to add a cancelIntent function to AppContext
-      alert('Intent cancelled successfully!');
+  const handleCancel = async (intentId) => {
+    if (window.confirm('Cancel this pending intent?')) {
+      setProcessingId(intentId);
+      try {
+        const result = await cancelIntent(intentId);
+        if (result.success) {
+          alert('Intent cancelled.');
+        } else {
+          alert(result.error || 'Failed to cancel');
+        }
+      } catch (e) {
+        alert('Failed to cancel');
+      } finally {
+        setProcessingId(null);
+      }
     }
   };
 
-  // Simple intent card component
-  const IntentCard = ({ intent }) => {
-    const formatDate = (dateString) => {
-      return new Date(dateString).toLocaleDateString();
-    };
-
-    return (
-      <div className="space-y-2">
-        <div className="flex justify-between items-start">
-          <div>
-            <h3 className="font-semibold text-white">
-              {intent.amount} {intent.token}
-            </h3>
-            <p className="text-sm text-gray-400">
-              To: {intent.receiver?.substring(0, 8) || '0x...'}...{intent.receiver?.substring(intent.receiver.length - 6) || '...'}
-            </p>
-          </div>
-          <span className="px-3 py-1 bg-yellow-400 bg-opacity-20 text-yellow-400 rounded-full text-sm">
-            Pending
-          </span>
-        </div>
-        <div className="text-sm text-gray-300">
-          {intent.conditionType === 'time' ? 
-            `Execute on: ${formatDate(intent.conditionValue)}` :
-            intent.conditionType === 'gas' ? `Execute when gas < ${intent.conditionValue} Gwei` :
-            'Manual execution'}
-        </div>
-        <div className="text-xs text-gray-500">
-          Created: {formatDate(intent.createdAt)}
-        </div>
-      </div>
-    );
+  const formatStellarAddress = (addr) => {
+    if (!addr) return 'G...';
+    return `${addr.slice(0, 6)}...${addr.slice(-6)}`;
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="glass-card p-6 mb-6">
-        <h1 className="text-2xl font-bold mb-2 text-white">Active Intents</h1>
-        <p className="text-gray-300">
-          Monitor your pending payment intents and their execution status.
-        </p>
-      </div>
-
-      <div className="glass-card p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold text-white">Pending Execution</h2>
-          <span className="px-3 py-1 bg-yellow-400 bg-opacity-20 text-yellow-400 rounded-full text-sm">
-            {activeIntents.length} Active
-          </span>
+    <div className="space-y-4 sm:space-y-6 max-w-3xl mx-auto">
+      {/* Header */}
+      <div className="glass-card p-4 sm:p-6 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center space-x-2 text-xs text-amber-400 font-mono mb-1">
+            <Clock className="w-3.5 h-3.5" />
+            <span>PENDING SETTLEMENT QUEUE</span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-white">Active Payment Intents</h1>
+          <p className="text-xs sm:text-sm text-gray-300 mt-0.5">
+            Monitored by the 25-bot swarm for autonomous Stellar execution.
+          </p>
         </div>
 
-        <div className="space-y-4">
-          {activeIntents.map((intent) => (
-            <div key={intent.id} className="glass-card p-4 border border-aqua-emerald border-opacity-20 hover:border-opacity-50 transition-all">
-              <IntentCard intent={intent} />
-              <div className="mt-4 flex justify-end space-x-3">
+        <Link
+          to="/create-intent"
+          className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-aqua-emerald to-neon-mint text-dark-abyss text-xs font-bold hover:opacity-95 transition-all self-start sm:self-auto"
+        >
+          <PlusCircle className="w-3.5 h-3.5" />
+          <span>New Intent</span>
+        </Link>
+      </div>
+
+      {/* Intents List */}
+      <div className="space-y-3">
+        {activeIntents.map((intent) => {
+          const isBusy = processingId === intent.id;
+          return (
+            <div
+              key={intent.id}
+              className="glass-card p-4 sm:p-5 rounded-2xl border border-aqua-emerald/20 hover:border-aqua-emerald/50 transition-all"
+            >
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
+                <div className="flex items-center space-x-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                    PENDING
+                  </span>
+                  <span className="text-xs text-gray-400 font-mono">
+                    ID: {intent.id.slice(0, 14)}
+                  </span>
+                </div>
+
+                {intent.swarmAnalysis && (
+                  <div className="flex items-center space-x-1.5 text-xs text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full font-mono">
+                    <Sparkles className="w-3 h-3 text-emerald-400" />
+                    <span>{intent.swarmAnalysis.confidence}% Swarm Confidence</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Amount & Destination */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-dark-abyss/50 p-3 rounded-xl border border-white/5 mb-3">
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-semibold">Amount to Pay</span>
+                  <span className="text-lg font-bold text-white font-mono">
+                    {intent.amount} <span className="text-emerald-400 font-normal">{intent.token || 'XLM'}</span>
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-semibold">Recipient</span>
+                  <span className="font-mono text-gray-200 select-all block text-xs">
+                    {formatStellarAddress(intent.receiver)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="text-xs text-gray-300 mb-4">
+                <span className="text-gray-400">Trigger: </span>
+                <span className="text-emerald-300 font-medium">
+                  {intent.conditionType === 'time'
+                    ? `Execute on or after ${new Date(intent.conditionValue).toLocaleString()}`
+                    : intent.conditionType === 'fee'
+                    ? `Execute when Stellar base fee <= ${intent.conditionValue} Stroops`
+                    : 'Manual execution upon trigger'}
+                </span>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end space-x-2 pt-2 border-t border-white/5">
                 <button
-                  onClick={() => handleExecuteIntent(intent.id)}
-                  className="px-4 py-2 bg-aqua-emerald text-dark-abyss rounded-lg font-semibold hover:bg-neon-mint transition-all"
+                  onClick={() => handleCancel(intent.id)}
+                  disabled={isBusy}
+                  className="px-3 py-1.5 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 text-xs font-semibold transition-all flex items-center space-x-1"
                 >
-                  Execute Now
+                  <X className="w-3.5 h-3.5" />
+                  <span>Cancel</span>
                 </button>
-                <button 
-                  onClick={() => handleCancelIntent(intent.id)}
-                  className="px-4 py-2 bg-red-500 bg-opacity-20 text-red-400 rounded-lg font-semibold hover:bg-opacity-30 transition-all"
+                <button
+                  onClick={() => handleExecute(intent.id)}
+                  disabled={isBusy}
+                  className="px-4 py-1.5 rounded-lg bg-emerald-500 text-dark-abyss hover:bg-neon-mint text-xs font-bold transition-all flex items-center space-x-1"
                 >
-                  Cancel
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{isBusy ? 'Executing...' : 'Execute Now'}</span>
                 </button>
               </div>
             </div>
-          ))}
+          );
+        })}
 
-          {activeIntents.length === 0 && (
-            <div className="text-center py-8 text-gray-400">
-              <p>No active intents. Create your first payment intent!</p>
-            </div>
-          )}
-        </div>
+        {activeIntents.length === 0 && (
+          <div className="glass-card p-8 rounded-3xl text-center text-gray-400">
+            <Clock className="w-10 h-10 text-gray-500 mx-auto mb-2 opacity-60" />
+            <p className="text-sm font-semibold text-gray-300">No active intents pending execution</p>
+            <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
+              Create a payment intent to see the 25-bot swarm analyze Stellar network conditions.
+            </p>
+            <Link
+              to="/create-intent"
+              className="mt-4 inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-aqua-emerald to-neon-mint text-dark-abyss text-xs font-bold hover:opacity-90 transition-all"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Create Payment Intent</span>
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

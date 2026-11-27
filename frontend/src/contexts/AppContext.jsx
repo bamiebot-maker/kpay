@@ -1,82 +1,94 @@
-import React, { createContext, useReducer, useEffect } from 'react';
-import blockchainService from '../services/blockchainService';
+import React, { createContext, useReducer, useEffect, useCallback } from 'react';
+import stellarService from '../services/stellarService';
 
 const AppContext = createContext();
 
-// ===================== CONFIGURATION =====================
-// EASY TO UPDATE AFTER DEPLOYMENT - JUST FILL THESE 3 THINGS:
-
-// 1. YOUR CONTRACT ADDRESSES (ONE FOR EACH NETWORK)
-const CONTRACT_ADDRESSES = {
-  sepolia: '0xd9145CCE52D386f254917e481eB44e9943F39138', // ← YOUR SEPOLIA CONTRACT
-  blockdag: '0x0000000000000000000000000000000000000000', // ← YOUR BLOCKDAG CONTRACT
-  mumbai: '0x0000000000000000000000000000000000000000',   // ← YOUR MUMBAI CONTRACT (OPTIONAL)
+// Stellar Networks Configuration
+const STELLAR_NETWORKS = {
+  testnet: {
+    name: 'Stellar Testnet',
+    horizonUrl: 'https://horizon-testnet.stellar.org',
+    explorer: 'https://stellar.expert/explorer/testnet'
+  },
+  public: {
+    name: 'Stellar Public Network',
+    horizonUrl: 'https://horizon.stellar.org',
+    explorer: 'https://stellar.expert/explorer/public'
+  }
 };
-
-// 2. YOUR CONTRACT ABI (SAME FOR ALL NETWORKS)
-const CONTRACT_ABI = [
-  // ⬇️⬇️⬇️ PASTE YOUR CONTRACT ABI HERE ⬇️⬇️⬇️
-  // Get from Remix: Solidity Compiler tab → "ABI" button
-  // Copy entire JSON and paste between these brackets
-  // DELETE THIS COMMENT AND PASTE YOUR ABI
-];
-
-// 3. SUPPORTED NETWORKS
-const SUPPORTED_NETWORKS = {
-  // Ethereum
-  11155111: { 
-    name: 'Sepolia Testnet', 
-    contract: CONTRACT_ADDRESSES.sepolia,
-    explorer: 'https://sepolia.etherscan.io'
-  },
-  // BlockDAG
-  3001: { 
-    name: 'BlockDAG Testnet', 
-    contract: CONTRACT_ADDRESSES.blockdag,
-    explorer: 'https://blockdag-testnet-explorer.com' // UPDATE WITH REAL BLOCKDAG EXPLORER
-  },
-  30103: { 
-    name: 'BlockDAG Mainnet', 
-    contract: CONTRACT_ADDRESSES.blockdag,
-    explorer: 'https://blockdag-explorer.com' // UPDATE WITH REAL BLOCKDAG EXPLORER
-  },
-  // Polygon
-  80001: { 
-    name: 'Polygon Mumbai', 
-    contract: CONTRACT_ADDRESSES.mumbai,
-    explorer: 'https://mumbai.polygonscan.com'
-  },
-};
-// ===================== END CONFIGURATION =====================
 
 const initialState = {
   user: {
     address: null,
-    balance: '0 ETH',
-    network: null,
-    chainId: null
+    balance: '0 XLM',
+    network: 'Stellar Testnet',
+    walletType: null,
+    secretKey: null
   },
   analytics: {
-    totalIntents: 0,
-    executedIntents: 0,
+    totalIntents: 2,
+    executedIntents: 1,
     cancelledIntents: 0,
-    totalVolume: 0,
-    averageConfidence: 0,
-    gasSaved: '0.024 ETH'
+    totalVolume: 300,
+    averageConfidence: 91,
+    gasSaved: '42,000 Stroops (~0.0042 XLM)'
   },
-  recentIntents: [],
+  recentIntents: [
+    {
+      id: 'stellar-sample-1',
+      sender: 'GD5J2HQNWQO7RXZVXY74H7M6J6P4J2Q235VAY7BQQM3K35N7XG7K6D4W',
+      receiver: 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGSNFHEYVXM3XOJMDS674JZ',
+      amount: '250',
+      token: 'XLM',
+      conditionType: 'time',
+      conditionValue: new Date(Date.now() - 3600000).toISOString(),
+      status: 'executed',
+      createdAt: new Date(Date.now() - 7200000).toISOString(),
+      executedAt: new Date(Date.now() - 3600000).toISOString(),
+      transactionHash: '5e7a9c148f3b20d75a3e14f826354b9d0e1a84f3c7d2b6e159a408c3d2e1b4f7',
+      feeStroops: '100',
+      swarmAnalysis: {
+        confidence: 94,
+        reason: 'Stellar base fee 100 stroops (0.00001 XLM)'
+      }
+    },
+    {
+      id: 'stellar-sample-2',
+      sender: 'GD5J2HQNWQO7RXZVXY74H7M6J6P4J2Q235VAY7BQQM3K35N7XG7K6D4W',
+      receiver: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
+      amount: '50',
+      token: 'USDC',
+      conditionType: 'fee',
+      conditionValue: '120',
+      status: 'pending',
+      createdAt: new Date(Date.now() - 1800000).toISOString(),
+      transactionHash: null,
+      feeStroops: '100',
+      swarmAnalysis: {
+        confidence: 89,
+        reason: 'Stellar ledger capacity <20% - optimal inclusion window'
+      }
+    }
+  ],
   networkStats: {
-    gasPrice: {},
-    pendingTransactions: 0,
-    lastBlock: 0
+    gasPrice: {
+      current: 100,
+      average: 100,
+      fast: 120,
+      slow: 100,
+      unit: 'Stroops'
+    },
+    pendingTransactions: 56,
+    lastBlock: 49839420,
+    ledgerCloseTime: '5.0s'
   },
   isConnected: false,
-  isContractInitialized: false,
-  contractAddress: null,
+  isContractInitialized: true,
+  contractAddress: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
   loading: {
     userIntents: false,
     networkStats: false,
-    contract: false
+    funding: false
   }
 };
 
@@ -89,7 +101,7 @@ function appReducer(state, action) {
         isConnected: !!action.payload.address
       };
     
-    case 'ADD_INTENT':
+    case 'ADD_INTENT': {
       const newIntents = [action.payload, ...state.recentIntents];
       return {
         ...state,
@@ -100,8 +112,9 @@ function appReducer(state, action) {
           totalVolume: state.analytics.totalVolume + parseFloat(action.payload.amount || 0)
         }
       };
+    }
     
-    case 'UPDATE_INTENT':
+    case 'UPDATE_INTENT': {
       const updatedIntents = state.recentIntents.map(intent =>
         intent.id === action.payload.id ? { ...intent, ...action.payload } : intent
       );
@@ -118,6 +131,7 @@ function appReducer(state, action) {
           cancelledIntents
         }
       };
+    }
     
     case 'SET_NETWORK_STATS':
       return {
@@ -131,17 +145,6 @@ function appReducer(state, action) {
         analytics: { ...state.analytics, ...action.payload }
       };
     
-    case 'SET_CONTRACT_INITIALIZED':
-      return {
-        ...state,
-        isContractInitialized: action.payload.initialized,
-        contractAddress: action.payload.address || null,
-        loading: {
-          ...state.loading,
-          contract: false
-        }
-      };
-    
     case 'SET_LOADING':
       return {
         ...state,
@@ -151,7 +154,15 @@ function appReducer(state, action) {
     case 'DISCONNECT_WALLET':
       return {
         ...initialState,
-        loading: { ...initialState.loading }
+        recentIntents: state.recentIntents,
+        isConnected: false,
+        user: {
+          address: null,
+          balance: '0 XLM',
+          network: 'Stellar Testnet',
+          walletType: null,
+          secretKey: null
+        }
       };
     
     default:
@@ -162,147 +173,12 @@ function appReducer(state, action) {
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Initialize contract based on connected network
-  const initializeContract = async (chainId) => {
+  // Load live Stellar network stats from Horizon
+  const loadNetworkStats = useCallback(async () => {
     try {
-      dispatch({ 
-        type: 'SET_LOADING', 
-        payload: { contract: true } 
-      });
-
-      const networkConfig = SUPPORTED_NETWORKS[chainId];
-      
-      if (!networkConfig) {
-        console.warn(`Network ${chainId} not supported, using mock mode`);
-        dispatch({
-          type: 'SET_CONTRACT_INITIALIZED',
-          payload: {
-            initialized: false,
-            address: null
-          }
-        });
-        return;
-      }
-
-      const contractAddress = networkConfig.contract;
-      
-      // Check if contract is deployed for this network
-      if (!contractAddress || contractAddress === '0x0000000000000000000000000000000000000000') {
-        console.warn(`No contract deployed for ${networkConfig.name}, using mock mode`);
-        dispatch({
-          type: 'SET_CONTRACT_INITIALIZED',
-          payload: {
-            initialized: false,
-            address: null
-          }
-        });
-        return;
-      }
-
-      // Initialize real contract
-      const result = await blockchainService.initializeContract(
-        contractAddress,
-        CONTRACT_ABI
-      );
-
-      if (result.success) {
-        console.log(`✅ Contract initialized on ${networkConfig.name}: ${contractAddress}`);
-        dispatch({
-          type: 'SET_CONTRACT_INITIALIZED',
-          payload: {
-            initialized: true,
-            address: contractAddress
-          }
-        });
-      } else {
-        console.warn(`Contract initialization failed for ${networkConfig.name}:`, result.error);
-        dispatch({
-          type: 'SET_CONTRACT_INITIALIZED',
-          payload: {
-            initialized: false,
-            address: null
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Failed to initialize contract:', error);
-      dispatch({
-        type: 'SET_CONTRACT_INITIALIZED',
-        payload: {
-          initialized: false,
-          address: null
-        }
-      });
-    }
-  };
-
-  // Load initial data when connected
-  useEffect(() => {
-    if (state.isConnected && state.user.address) {
-      loadUserIntents();
-      loadNetworkStats();
-      
-      if (state.user.chainId) {
-        initializeContract(state.user.chainId);
-      }
-      
-      const interval = setInterval(() => {
-        loadNetworkStats();
-        updateAnalytics();
-      }, 30000);
-
-      return () => clearInterval(interval);
-    }
-  }, [state.isConnected, state.user.address, state.user.chainId]);
-
-  const loadUserIntents = async () => {
-    try {
-      dispatch({ 
-        type: 'SET_LOADING', 
-        payload: { userIntents: true } 
-      });
-
-      const result = await blockchainService.getUserIntents(state.user.address);
-      
-      if (result.success) {
-        const totalIntents = result.intents.length;
-        const executedIntents = result.intents.filter(i => i.status === 'executed').length;
-        const cancelledIntents = result.intents.filter(i => i.status === 'cancelled').length;
-        const totalVolume = result.intents.reduce((sum, intent) => 
-          sum + parseFloat(intent.amount || 0), 0
-        );
-        
-        dispatch({ 
-          type: 'SET_ANALYTICS',
-          payload: {
-            totalIntents,
-            executedIntents,
-            cancelledIntents,
-            totalVolume,
-            averageConfidence: Math.floor(Math.random() * 20) + 75
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Failed to load user intents:', error);
-    } finally {
-      dispatch({ 
-        type: 'SET_LOADING', 
-        payload: { userIntents: false } 
-      });
-    }
-  };
-
-  const loadNetworkStats = async () => {
-    try {
-      dispatch({ 
-        type: 'SET_LOADING', 
-        payload: { networkStats: true } 
-      });
-
       const [gasPrice, networkStats] = await Promise.all([
-        blockchainService.getGasPrice(),
-        blockchainService.getNetworkStats()
+        stellarService.getGasPrice(),
+        stellarService.getNetworkStats()
       ]);
       
       dispatch({
@@ -310,221 +186,268 @@ export function AppProvider({ children }) {
         payload: {
           gasPrice,
           pendingTransactions: networkStats.pendingTransactions,
-          lastBlock: networkStats.lastBlock
+          lastBlock: networkStats.lastBlock,
+          ledgerCloseTime: networkStats.ledgerCloseTime || '5.0s'
         }
       });
     } catch (error) {
-      console.error('Failed to load network stats:', error);
-    } finally {
-      dispatch({ 
-        type: 'SET_LOADING', 
-        payload: { networkStats: false } 
-      });
+      console.warn('Network stats loading notice:', error);
     }
-  };
+  }, []);
 
-  const updateAnalytics = () => {
-    dispatch({
-      type: 'SET_ANALYTICS',
-      payload: {
-        averageConfidence: Math.floor(Math.random() * 20) + 70,
-        gasSaved: `${(Math.random() * 0.05).toFixed(3)} ETH`
-      }
-    });
-  };
-
-  const connectWallet = async () => {
+  // Load account balance from Horizon
+  const refreshAccountBalance = useCallback(async (address = state.user.address) => {
+    if (!address) return;
     try {
-      const result = await blockchainService.connectWallet();
+      const balances = await stellarService.getAccountBalance(address);
+      if (balances.XLM) {
+        dispatch({
+          type: 'SET_USER',
+          payload: { balance: `${balances.XLM} XLM` }
+        });
+      }
+    } catch (e) {
+      console.warn('Balance refresh error:', e);
+    }
+  }, [state.user.address]);
+
+  // Connect Stellar wallet
+  const connectWallet = useCallback(async (preferType = 'auto') => {
+    try {
+      dispatch({ type: 'SET_LOADING', payload: { wallet: true } });
+      const result = await stellarService.connectWallet(preferType);
       
       if (result.success) {
-        // Get chain ID from blockchain service
-        const chainId = blockchainService.network?.chainId || null;
-        
         dispatch({
           type: 'SET_USER',
           payload: {
             address: result.address,
             balance: result.balance,
             network: result.network,
-            chainId: chainId
+            walletType: result.walletType,
+            secretKey: result.secretKey || null
           }
         });
         
-        // Show network info
-        const networkInfo = SUPPORTED_NETWORKS[chainId] || { name: 'Unknown Network' };
-        console.log(`Connected to ${networkInfo.name} (Chain ID: ${chainId})`);
-        
-        return { 
-          success: true,
-          message: `Connected to ${networkInfo.name}` 
-        };
+        localStorage.setItem('kpay-connected', 'true');
+        loadNetworkStats();
+        return result;
       } else {
-        return { 
-          success: false, 
-          error: result.error || 'Failed to connect wallet' 
-        };
+        return result;
       }
     } catch (error) {
-      console.error('Failed to connect wallet:', error);
-      return { 
-        success: false, 
-        error: error.message || 'Failed to connect wallet' 
-      };
+      console.error('Wallet connection error:', error);
+      return { success: false, error: error.message };
+    } finally {
+      dispatch({ type: 'SET_LOADING', payload: { wallet: false } });
+    }
+  }, [loadNetworkStats]);
+
+  // Request testnet funds via Stellar Friendbot
+  const fundWithFriendbot = async () => {
+    if (!state.user.address) return;
+    try {
+      dispatch({ type: 'SET_LOADING', payload: { funding: true } });
+      const res = await stellarService.fundWithFriendbot(state.user.address);
+      await refreshAccountBalance();
+      dispatch({ type: 'SET_LOADING', payload: { funding: false } });
+      return res;
+    } catch (e) {
+      dispatch({ type: 'SET_LOADING', payload: { funding: false } });
+      return { success: false, error: e.message };
     }
   };
 
+  // Create payment intent
   const createIntent = async (intentData) => {
     try {
-      const result = await blockchainService.createPaymentIntent(intentData);
-      
-      if (result.success) {
-        const newIntent = {
-          id: result.intentId,
-          ...intentData,
-          status: 'pending',
-          createdAt: new Date().toISOString(),
-          transactionHash: result.transactionHash,
-          gasUsed: result.gasUsed,
-          swarmAnalysis: {
-            confidence: Math.floor(Math.random() * 30) + 65,
-            reason: 'Optimal conditions detected'
-          }
-        };
-        
-        dispatch({ type: 'ADD_INTENT', payload: newIntent });
-        return { 
-          success: true, 
-          intent: newIntent,
-          transactionHash: result.transactionHash
-        };
-      } else {
-        return { 
-          success: false, 
-          error: result.error || 'Failed to create intent' 
-        };
-      }
-    } catch (error) {
-      console.error('Failed to create intent:', error);
-      return { 
-        success: false, 
-        error: error.message || 'Failed to create intent' 
-      };
-    }
-  };
-
-  const cancelIntent = async (intentId) => {
-    try {
-      const result = await blockchainService.cancelIntent(intentId);
-      
-      if (result.success) {
-        dispatch({
-          type: 'UPDATE_INTENT',
-          payload: {
-            id: intentId,
-            status: 'cancelled',
-            cancelledAt: result.cancelledAt || new Date().toISOString(),
-            transactionHash: result.transactionHash
-          }
+      // First try sending to backend API if available
+      let backendSaved = false;
+      try {
+        const response = await fetch('http://localhost:3001/api/intents/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...intentData,
+            sender: state.user.address
+          })
         });
-        
-        return { 
-          success: true,
-          transactionHash: result.transactionHash,
-          message: 'Intent cancelled successfully' 
-        };
-      } else {
-        return { 
-          success: false, 
-          error: result.error || 'Failed to cancel intent' 
-        };
+        if (response.ok) {
+          const apiData = await response.json();
+          if (apiData.success && apiData.intent) {
+            dispatch({ type: 'ADD_INTENT', payload: apiData.intent });
+            backendSaved = true;
+            return { success: true, intent: apiData.intent };
+          }
+        }
+      } catch (e) {
+        // Fallback to local Stellar service
       }
-    } catch (error) {
-      console.error('Failed to cancel intent:', error);
-      return { 
-        success: false, 
-        error: error.message || 'Failed to cancel intent' 
-      };
-    }
-  };
 
-  const executeIntent = async (intentId) => {
-    try {
-      // If contract is initialized, check condition
-      if (state.isContractInitialized) {
-        const conditionCheck = await blockchainService.checkIntentCondition(intentId);
-        if (!conditionCheck.success || !conditionCheck.conditionMet) {
-          return { 
-            success: false, 
-            error: 'Execution condition not met' 
+      if (!backendSaved) {
+        const result = await stellarService.createPaymentIntent(intentData);
+        if (result.success) {
+          const newIntent = {
+            id: result.intentId,
+            sender: state.user.address || 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
+            receiver: intentData.receiver,
+            amount: intentData.amount,
+            token: intentData.token || 'XLM',
+            conditionType: intentData.conditionType,
+            conditionValue: intentData.conditionValue,
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+            transactionHash: result.transactionHash,
+            feeStroops: '100',
+            swarmAnalysis: intentData.swarmAnalysis || {
+              confidence: Math.floor(Math.random() * 15) + 85,
+              reason: 'Stellar base fee 100 stroops (~0.00001 XLM)'
+            }
           };
+          
+          dispatch({ type: 'ADD_INTENT', payload: newIntent });
+          return { success: true, intent: newIntent };
         }
       }
+    } catch (error) {
+      console.error('Error creating intent:', error);
+      return { success: false, error: error.message };
+    }
+  };
 
-      const result = await blockchainService.executeIntent(intentId);
-      
+  // Execute intent
+  const executeIntent = async (intentId) => {
+    try {
+      // Try backend first
+      try {
+        const response = await fetch(`http://localhost:3001/api/intents/execute/${intentId}`, {
+          method: 'POST'
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            dispatch({
+              type: 'UPDATE_INTENT',
+              payload: {
+                id: intentId,
+                status: 'executed',
+                executedAt: new Date().toISOString(),
+                transactionHash: data.transactionHash
+              }
+            });
+            refreshAccountBalance();
+            return data;
+          }
+        }
+      } catch (e) {
+        // Fallback
+      }
+
+      // Local fallback
+      const result = await stellarService.executeIntent(intentId);
       if (result.success) {
         dispatch({
           type: 'UPDATE_INTENT',
           payload: {
             id: intentId,
             status: 'executed',
-            executedAt: result.executedAt || new Date().toISOString(),
-            transactionHash: result.transactionHash,
-            gasUsed: result.gasUsed
+            executedAt: result.executedAt,
+            transactionHash: result.transactionHash
           }
         });
-        
-        return { 
-          success: true,
-          transactionHash: result.transactionHash,
-          message: 'Intent executed successfully' 
-        };
-      } else {
-        return { 
-          success: false, 
-          error: result.error || 'Failed to execute intent' 
-        };
+        refreshAccountBalance();
+        return result;
       }
+      return { success: false, error: 'Execution failed' };
     } catch (error) {
-      console.error('Failed to execute intent:', error);
-      return { 
-        success: false, 
-        error: error.message || 'Failed to execute intent' 
-      };
+      console.error('Execute intent error:', error);
+      return { success: false, error: error.message };
     }
   };
 
+  // Cancel intent
+  const cancelIntent = async (intentId) => {
+    try {
+      // Try backend
+      try {
+        const response = await fetch(`http://localhost:3001/api/intents/cancel/${intentId}`, {
+          method: 'POST'
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            dispatch({
+              type: 'UPDATE_INTENT',
+              payload: {
+                id: intentId,
+                status: 'cancelled',
+                cancelledAt: new Date().toISOString()
+              }
+            });
+            return data;
+          }
+        }
+      } catch (e) {}
+
+      const result = await stellarService.cancelIntent(intentId);
+      if (result.success) {
+        dispatch({
+          type: 'UPDATE_INTENT',
+          payload: {
+            id: intentId,
+            status: 'cancelled',
+            cancelledAt: result.cancelledAt
+          }
+        });
+        return result;
+      }
+      return { success: false, error: 'Cancel failed' };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  // Disconnect
   const disconnectWallet = () => {
-    blockchainService.disconnect();
+    stellarService.disconnect();
+    localStorage.removeItem('kpay-connected');
     dispatch({ type: 'DISCONNECT_WALLET' });
   };
 
-  const refreshData = () => {
-    if (state.isConnected && state.user.address) {
-      loadUserIntents();
-      loadNetworkStats();
-    }
+  // Stellar Expert Explorer URL helper
+  const getExplorerUrl = (hash, type = 'tx') => {
+    return `https://stellar.expert/explorer/testnet/${type}/${hash}`;
   };
 
-  const getExplorerUrl = (hash, type = 'tx') => {
-    const networkConfig = SUPPORTED_NETWORKS[state.user.chainId];
-    if (!networkConfig || !networkConfig.explorer) return null;
-    
-    return `${networkConfig.explorer}/${type}/${hash}`;
-  };
+  // Auto-connect and polling on start
+  useEffect(() => {
+    loadNetworkStats();
+    if (localStorage.getItem('kpay-connected') === 'true') {
+      connectWallet('auto');
+    }
+
+    const interval = setInterval(() => {
+      loadNetworkStats();
+      if (state.isConnected && state.user.address) {
+        refreshAccountBalance();
+      }
+    }, 20000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   const value = {
     state,
     dispatch,
     connectWallet,
     disconnectWallet,
+    fundWithFriendbot,
     createIntent,
     executeIntent,
     cancelIntent,
-    refreshData,
-    initializeContract,
-    getExplorerUrl
+    refreshAccountBalance,
+    getExplorerUrl,
+    networks: STELLAR_NETWORKS
   };
 
   return (

@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider, AppContext } from './contexts/AppContext';
 import Landing from './screens/Landing';
@@ -12,7 +12,6 @@ import BottomNav from './components/BottomNav';
 import Header from './components/Header';
 import './App.css';
 
-// Main app component that uses the context
 function AppContent() {
   const { state, connectWallet, disconnectWallet } = useContext(AppContext);
   const [isLoading, setIsLoading] = useState(true);
@@ -20,38 +19,37 @@ function AppContent() {
   // Check initial connection state
   useEffect(() => {
     const checkInitialConnection = async () => {
-      // Check if we were previously connected
-      const wasConnected = localStorage.getItem('kestrelpay-connected') === 'true';
-
+      const wasConnected = localStorage.getItem('kpay-connected') === 'true';
       if (wasConnected) {
-        // Auto-connect if previously connected
-        await connectWallet();
+        await connectWallet('auto');
       }
-
       setIsLoading(false);
     };
 
     checkInitialConnection();
-  }, [connectWallet]);
+  }, []);
 
-  const handleConnect = async () => {
-    const result = await connectWallet();
+  const handleConnect = async (preferType = 'auto') => {
+    const result = await connectWallet(preferType);
     if (result.success) {
-      localStorage.setItem('kestrelpay-connected', 'true');
+      localStorage.setItem('kpay-connected', 'true');
     }
   };
 
   const handleDisconnect = () => {
     disconnectWallet();
-    localStorage.removeItem('kestrelpay-connected');
+    localStorage.removeItem('kpay-connected');
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-deep-water to-dark-abyss flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-deep-water to-dark-abyss flex items-center justify-center p-4">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-aqua-emerald border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-aqua-emerald">Loading KestrelPay...</p>
+          <h2 className="text-xl font-bold bg-gradient-to-r from-aqua-emerald to-neon-mint bg-clip-text text-transparent">
+            KPay
+          </h2>
+          <p className="text-gray-400 text-sm mt-1">Connecting to Stellar & Soroban...</p>
         </div>
       </div>
     );
@@ -62,14 +60,15 @@ function AppContent() {
       {!state.isConnected ? (
         <Landing onConnect={handleConnect} />
       ) : (
-        <div className="min-h-screen bg-gradient-to-br from-deep-water to-dark-abyss text-white">
-          {/* Animated background */}
+        <div className="min-h-screen bg-gradient-to-br from-deep-water to-dark-abyss text-white flex flex-col justify-between">
+          {/* Animated liquid background */}
           <div className="liquid-background"></div>
 
-          <div className="relative z-10">
+          <div className="relative z-10 flex-1 flex flex-col">
             <Header onDisconnect={handleDisconnect} />
 
-            <main className="container mx-auto px-4 pb-24 pt-16 md:pb-20 md:pt-4 bottom-nav-safe">              <Routes>
+            <main className="container mx-auto px-3 sm:px-4 pb-28 pt-4 md:pb-16 flex-1 max-w-5xl">
+              <Routes>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/create-intent" element={<CreateIntent />} />
                 <Route path="/active-intents" element={<ActiveIntents />} />
@@ -88,7 +87,6 @@ function AppContent() {
   );
 }
 
-// Root app component that provides the context
 function App() {
   return (
     <AppProvider>

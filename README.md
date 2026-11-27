@@ -1,148 +1,143 @@
-# 🌊 KestrelPay
+# 🌌 KPay: Autonomous Intent-Based Payment Network for Stellar & Soroban
 
-> **Intent-Based Payment Automation Network**
-
-KestrelPay is a next-generation payment system that leverages **BlockDAG architecture, swarm intelligence, and intent-based execution** to automate and optimize transactions. Stop actively managing your payments; simply state your intent (e.g., "pay when gas is low") and let the swarm handle the rest.
+> **Declare your intent. Let the 25-bot Swarm execute on Stellar with 5-second finality and sub-penny fees.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D18-brightgreen)](https://nodejs.org)
+[![Ecosystem: Stellar](https://img.shields.io/badge/Ecosystem-Stellar%20%26%20Soroban-blue.svg)](https://stellar.org)
+[![Network: Testnet](https://img.shields.io/badge/Network-Stellar%20Testnet-green.svg)](https://stellar.expert/explorer/testnet)
+[![Node: >=18](https://img.shields.io/badge/Node-%3E%3D18-brightgreen.svg)](https://nodejs.org)
 
-## 🚀 Features
+---
 
-| Feature | Description |
-| :--- | :--- |
-| **🤖 Intent-Based Execution** | Create time-based, gas-price-based, or manual payment intents. Set it and forget it. |
-| **🐝 Swarm Intelligence** | A network of 25 micro-bots collaboratively analyzes market conditions to execute your intents at the optimal moment. |
-| **🔐 Account Abstraction** | Seamless wallet integration for a user-friendly experience, abstracting away blockchain complexity. |
-| **📊 Real-Time Analytics** | Monitor your transaction performance, swarm status, and cost savings through a beautiful dashboard. |
-| **📱 LiquidFlow UI** | A stunning, mobile-first interface with animated gradients, glassmorphism, and smooth interactions. |
-| **⛓ BlockDAG Ready** | Built on a BlockDAG smart contract foundation for high throughput and fast finality. |
+## 💡 Overview
 
-## 🏗 Architecture Overview
-┌─────────────────┐ ┌──────────────────┐ ┌──────────────────────┐
-│ Frontend │ → │ Backend API │ → │ BlockDAG Smart │
-│ (React + Vite) │ │ (Node.js + Express) │ │ Contracts │
-└─────────────────┘ └──────────────────┘ └──────────────────────┘
-↓
-┌─────────────────────────────┐
-│ Swarm Intelligence Engine │
-│ (25 Collaborative Micro-bots)│
-└─────────────────────────────┘
+**KPay** is an intent-based payment automation protocol designed natively for the **Stellar Network** and **Soroban smart contract platform**. 
 
-text
+Traditional blockchain payments require active user oversight: monitoring gas spikes, watching confirmation delays, and manually clicking execute. **KPay** eliminates this friction. Users declare a declarative intent (e.g., *"Pay Bob 100 XLM when Stellar base fee is <= 100 stroops"* or *"Release 250 USDC to merchant on Dec 1st"*), and a decentralized **25-bot Swarm Intelligence Engine** continuously monitors the Stellar ledger to execute the transaction at the mathematically optimal instant.
 
-## 🛠 Quick Start
+---
+
+## 🚀 Why Stellar & Soroban?
+
+| Metric / Feature | Traditional Legacy Chains | KPay on Stellar |
+| :--- | :--- | :--- |
+| **Settlement Speed** | 15s – 15+ minutes | **~5.0 seconds deterministic finality** |
+| **Transaction Fees** | $0.50 – $25+ | **100 Stroops (~0.00001 XLM / $0.000001)** |
+| **Smart Contract VM** | EVM (Solidity) | **Soroban (Rust / WebAssembly)** |
+| **DEX / Liquidity** | Fragmented Uniswap pools | **Native Stellar SDEX & Path Payments** |
+| **Wallet Integration** | MetaMask | **Freighter Wallet + 1-Click Sandbox** |
+
+---
+
+## 🏗️ Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                       KPay Client                           │
+│  (React 18 + Vite + Tailwind + Mobile LiquidFlow UI)        │
+└──────────────┬───────────────────────────────┬──────────────┘
+               │                               │
+               ▼                               ▼
+┌──────────────────────────────┐ ┌─────────────────────────────┐
+│     Stellar RPC / Horizon    │ │      KPay Backend &         │
+│  - Freighter Wallet Connect  │ │  Swarm Intelligence Engine │
+│  - Stellar SDK (Testnet)     │ │  - 25 Micro-Bots            │
+│  - Friendbot Testnet Faucet  │ │  - Stroop Fee Monitor       │
+│  - Stellar.Expert Explorer   │ │  - SDEX Liquidity Analyzer  │
+└──────────────┬───────────────┘ └─────────────┬───────────────┘
+               │                               │
+               ▼                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│                 Stellar Consensus Ledger                    │
+│      Soroban Smart Contract: KPayIntentContract (WASM)       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 🐝 Swarm Intelligence Engine (25 Micro-Bots)
+
+KPay deploys 25 specialized micro-bots that monitor Stellar network health before settling any intent:
+- **`stellar_fee_stats` (6 bots)**: Analyzes current base fees in stroops vs historical ledger averages to avoid surge pricing.
+- **`ledger_congestion` (5 bots)**: Monitors ledger operation counts and capacity usage (<30% ensures instant 5s block inclusion).
+- **`sdex_liquidity_flow` (5 bots)**: Checks Stellar DEX orderbooks to minimize slippage on cross-asset path payments (e.g. USDC -> XLM).
+- **`soroban_compute_meter` (5 bots)**: Verifies WASM instruction consumption and storage footprint on Soroban.
+- **`temporal_patterns` (4 bots)**: Tracks off-peak global time windows for maximum settlement reliability.
+
+---
+
+## 🛠️ Quick Start
 
 ### Prerequisites
+- **Node.js >= 18** and **npm**
+- (Optional) [Freighter Wallet browser extension](https://www.freighter.app/) (or use the built-in **1-Click Testnet Sandbox** with 10,000 free XLM!)
 
-- **Node.js 18+**
-- **npm** or **yarn**
-- **MetaMask** (or similar Web3 wallet) installed in your browser.
+### 1. Installation
+```bash
+# Install backend dependencies
+cd backend
+npm install
 
-### Installation & Running
+# Install frontend dependencies
+cd ../frontend
+npm install
+```
 
-1.  **Clone and setup:**
-    ```bash
-    git clone <repository-url>
-    cd kestrelpay
+### 2. Run Locally
+Run both backend and frontend concurrently:
 
-    # Install Backend Dependencies
-    cd backend
-    npm install
+```bash
+# From root directory:
+npm run dev
 
-    # Install Frontend Dependencies
-    cd ../frontend
-    npm install
-    ```
+# Or in two separate terminals:
+# Terminal 1: Backend (Port 3001)
+cd backend && npm run dev
 
-2.  **Run the Development Servers:**
+# Terminal 2: Frontend (Port 5173)
+cd frontend && npm run dev
+```
 
-    *Terminal 1 - Backend:*
-    ```bash
-    cd backend
-    npm run dev
-    # API Server running on http://localhost:3001
-    ```
+### 3. Open Application
+Navigate to `http://localhost:5173`:
+- Click **"1-Click Testnet Demo (10k XLM)"** to instantly generate a Stellar testnet keypair funded by Friendbot.
+- Or click **"Connect Freighter"** to use your Freighter extension.
+- Create an intent and watch the 25-bot swarm monitor and execute it!
 
-    *Terminal 2 - Frontend:*
-    ```bash
-    cd frontend
-    npm run dev
-    # Frontend running on http://localhost:5173
-    ```
+---
 
-3.  **Open your browser** to `http://localhost:5173` and connect your wallet to start creating intents!
+## 📜 Soroban Smart Contract
 
-## 📚 API Reference
+The core smart contract is located in `contracts/soroban_kpay/`:
+- **`src/lib.rs`**: Soroban Rust contract with `create_intent`, `execute_intent`, and `cancel_intent` using native `Address::require_auth()`.
+- **`Cargo.toml`**: Soroban SDK configuration.
+- **`README.md`**: Build and deployment instructions with `soroban-cli`.
 
-The backend provides a RESTful API for managing payment intents and interacting with the swarm.
+---
+
+## 📱 Mobile Responsiveness
+
+KPay features a **LiquidFlow Mobile-First UI**:
+- Responsive layouts adapting smoothly from mobile (360px) to desktop (4K).
+- Fixed glassmorphism bottom navigation (`BottomNav`) with iOS safe-area inset support.
+- Touch-friendly action buttons (minimum 44px hit targets).
+- Zero horizontal overflow.
+
+---
+
+## 📚 API Endpoints
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/intents/create` | Create a new payment intent |
-| `GET` | `/api/intents/user/:address` | Get all intents for a user |
-| `GET` | `/api/intents/:intentId` | Get details of a specific intent |
-| `POST` | `/api/intents/execute/:id` | Manually execute an intent |
+| `GET` | `/api/health` | Service health & Stellar Horizon connection status |
+| `POST` | `/api/intents/create` | Register new payment intent |
+| `GET` | `/api/intents/user/:address` | Fetch user intents by Stellar Public Key |
+| `POST` | `/api/intents/execute/:id` | Trigger execution on Stellar ledger |
 | `POST` | `/api/intents/cancel/:id` | Cancel a pending intent |
-| `GET` | `/api/intents/analytics/overview` | Get analytics data |
-| `GET` | `/api/swarm/status` | Check the status of the swarm engine |
-| `GET` | `/api/swarm/recommendation` | Get execution recommendation from the swarm |
+| `GET` | `/api/intents/analytics/overview` | Fetch analytics & live Stellar fee statistics |
+| `GET` | `/api/swarm/status` | Micro-bot roster & status breakdown |
 
-## 🧪 Testing
+---
 
-Ensure the quality of your contribution by running the test suites.
-
-**Frontend:**
-```bash
-cd frontend
-npm run test
-npm run test:coverage
-Backend:
-
-bash
-cd backend
-npm test
-npm run test:watch
-🗺 Project Structure
-text
-kestrelpay/
-├── backend/           # Node.js + Express API server
-├── frontend/          # React + Vite application
-├── smart-contracts/   # Solidity contracts for BlockDAG
-├── .gitignore
-└── README.md
-🗓 Roadmap
-✅ Phase 1: MVP (Complete)
-Core Swarm Intelligence Engine
-
-LiquidFlow UI/UX Design System
-
-Intent Creation & Execution
-
-Mock Blockchain Integration
-
-🚧 Phase 2: Blockchain Integration (In Progress)
-BlockDAG Testnet Deployment
-
-Real Wallet Connections & Transactions
-
-Live Transaction Processing
-
-📅 Phase 3: Advanced Features (Upcoming)
-Multi-Chain Support (EVM & beyond)
-
-Advanced Swarm Algorithms & Machine Learning
-
-DeFi Protocol Integrations (Swaps, Lending)
-
-Native Mobile App Development
-
-📄 License
-This project is licensed under the MIT License - see the LICENSE.md file for details.
-
-🙏 Acknowledgments
-The BlockDAG community and core team.
-
-The vibrant open-source communities behind React, Vite, and TailwindCSS.
-
-The Ethereum and broader DeFi ecosystem for the inspiration.
+## 📄 License
+MIT License. Built for the Stellar Ecosystem Hackathon.
