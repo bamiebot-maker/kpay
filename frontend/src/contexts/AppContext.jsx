@@ -26,50 +26,14 @@ const initialState = {
     secretKey: null
   },
   analytics: {
-    totalIntents: 2,
-    executedIntents: 1,
+    totalIntents: 0,
+    executedIntents: 0,
     cancelledIntents: 0,
-    totalVolume: 300,
-    averageConfidence: 91,
-    gasSaved: '42,000 Stroops (~0.0042 XLM)'
+    totalVolume: 0,
+    averageConfidence: 90,
+    gasSaved: '0 Stroops'
   },
-  recentIntents: [
-    {
-      id: 'stellar-sample-1',
-      sender: 'GD5J2HQNWQO7RXZVXY74H7M6J6P4J2Q235VAY7BQQM3K35N7XG7K6D4W',
-      receiver: 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGSNFHEYVXM3XOJMDS674JZ',
-      amount: '250',
-      token: 'XLM',
-      conditionType: 'time',
-      conditionValue: new Date(Date.now() - 3600000).toISOString(),
-      status: 'executed',
-      createdAt: new Date(Date.now() - 7200000).toISOString(),
-      executedAt: new Date(Date.now() - 3600000).toISOString(),
-      transactionHash: '5e7a9c148f3b20d75a3e14f826354b9d0e1a84f3c7d2b6e159a408c3d2e1b4f7',
-      feeStroops: '100',
-      swarmAnalysis: {
-        confidence: 94,
-        reason: 'Stellar base fee 100 stroops (0.00001 XLM)'
-      }
-    },
-    {
-      id: 'stellar-sample-2',
-      sender: 'GD5J2HQNWQO7RXZVXY74H7M6J6P4J2Q235VAY7BQQM3K35N7XG7K6D4W',
-      receiver: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
-      amount: '50',
-      token: 'USDC',
-      conditionType: 'fee',
-      conditionValue: '120',
-      status: 'pending',
-      createdAt: new Date(Date.now() - 1800000).toISOString(),
-      transactionHash: null,
-      feeStroops: '100',
-      swarmAnalysis: {
-        confidence: 89,
-        reason: 'Stellar ledger capacity <20% - optimal inclusion window'
-      }
-    }
-  ],
+  recentIntents: [],
   networkStats: {
     gasPrice: {
       current: 100,
@@ -137,6 +101,12 @@ function appReducer(state, action) {
       return {
         ...state,
         networkStats: { ...state.networkStats, ...action.payload }
+      };
+    
+    case 'SET_INTENTS':
+      return {
+        ...state,
+        recentIntents: action.payload
       };
     
     case 'SET_ANALYTICS':
@@ -211,6 +181,32 @@ export function AppProvider({ children }) {
     }
   }, [state.user.address]);
 
+  // Load real user intents and analytics from backend
+  const loadUserIntents = useCallback(async (address = state.user.address) => {
+    try {
+      const [intentsRes, analyticsRes] = await Promise.all([
+        fetch(`/api/intents/user/${address || ''}`),
+        fetch('/api/intents/analytics/overview')
+      ]);
+
+      if (intentsRes.ok) {
+        const intentsData = await intentsRes.json();
+        if (intentsData.success && intentsData.intents) {
+          dispatch({ type: 'SET_INTENTS', payload: intentsData.intents });
+        }
+      }
+
+      if (analyticsRes.ok) {
+        const analyticsData = await analyticsRes.json();
+        if (analyticsData.success && analyticsData.analytics) {
+          dispatch({ type: 'SET_ANALYTICS', payload: analyticsData.analytics });
+        }
+      }
+    } catch (e) {
+      // Backend polling notice
+    }
+  }, [state.user.address]);
+
   // Connect Stellar wallet
   const connectWallet = useCallback(async (preferType = 'auto') => {
     try {
@@ -231,6 +227,7 @@ export function AppProvider({ children }) {
         
         localStorage.setItem('kpay-connected', 'true');
         loadNetworkStats();
+        loadUserIntents(result.address);
         return result;
       } else {
         return result;
@@ -241,7 +238,7 @@ export function AppProvider({ children }) {
     } finally {
       dispatch({ type: 'SET_LOADING', payload: { wallet: false } });
     }
-  }, [loadNetworkStats]);
+  }, [loadNetworkStats, loadUserIntents]);
 
   // Request testnet funds via Stellar Friendbot
   const fundWithFriendbot = async () => {
@@ -261,10 +258,10 @@ export function AppProvider({ children }) {
   // Create payment intent
   const createIntent = async (intentData) => {
     try {
-      // First try sending to backend API if available
+      // First try sending to backend API
       let backendSaved = false;
       try {
-        const response = await fetch('http://localhost:3001/api/intents/create', {
+        const response = await fetch('/api/intents/create', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -320,7 +317,7 @@ export function AppProvider({ children }) {
     try {
       // Try backend first
       try {
-        const response = await fetch(`http://localhost:3001/api/intents/execute/${intentId}`, {
+        const response = await fetch(`/api/intents/execute/${intentId}`, {
           method: 'POST'
         });
         if (response.ok) {
@@ -370,7 +367,7 @@ export function AppProvider({ children }) {
     try {
       // Try backend
       try {
-        const response = await fetch(`http://localhost:3001/api/intents/cancel/${intentId}`, {
+        const response = await fetch(`/api/intents/cancel/${intentId}`, {
           method: 'POST'
         });
         if (response.ok) {
@@ -422,19 +419,21 @@ export function AppProvider({ children }) {
   // Auto-connect and polling on start
   useEffect(() => {
     loadNetworkStats();
+    loadUserIntents();
     if (localStorage.getItem('kpay-connected') === 'true') {
       connectWallet('auto');
     }
 
     const interval = setInterval(() => {
       loadNetworkStats();
+      loadUserIntents();
       if (state.isConnected && state.user.address) {
         refreshAccountBalance();
       }
-    }, 20000);
+    }, 15000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [loadNetworkStats, loadUserIntents, connectWallet, refreshAccountBalance, state.isConnected, state.user.address]);
 
   const value = {
     state,

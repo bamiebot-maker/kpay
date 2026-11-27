@@ -340,60 +340,24 @@ class StellarService {
     }
   }
 
-  // Get user intents
+  // Get user intents from backend API
   async getUserIntents(address) {
-    const mockIntents = [
-      {
-        id: 'kpay-sample-1',
-        sender: address || 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
-        receiver: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34KPA2Y6',
-        amount: '250',
-        token: 'XLM',
-        destToken: 'USDC',
-        isPathPayment: true,
-        conditionType: 'time',
-        conditionValue: new Date(Date.now() + 86400000).toISOString(),
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-        transactionHash: '6b5e0241e3d74a4fa871b689a74cf56a738411d3183574d75438865d1d6a715f',
-        feeStroops: '100'
-      },
-      {
-        id: 'kpay-sample-2',
-        sender: address || 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
-        receiver: 'GDQP2KPAY3X6G7M3L62J2VUGT6QEQYV33C356XQJCSU3L2H77L7QY7RECV',
-        amount: '50',
-        token: 'USDC',
-        destToken: 'USDC',
-        isPathPayment: false,
-        conditionType: 'fee',
-        conditionValue: '120',
-        status: 'pending',
-        createdAt: new Date(Date.now() - 3600000).toISOString(),
-        transactionHash: '1a9f038c3d2e1b4f75e7a9c148f3b20d75a3e14f826354b9d0e1a84f3c7d2b6e',
-        feeStroops: '100'
-      },
-      {
-        id: 'kpay-sample-3',
-        sender: address || 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
-        receiver: 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGSNFHEYVXM3XOJMDS674JZ',
-        amount: '120',
-        token: 'XLM',
-        destToken: 'EURC',
-        isPathPayment: true,
-        conditionType: 'manual',
-        conditionValue: '0',
-        status: 'executed',
-        createdAt: new Date(Date.now() - 7200000).toISOString(),
-        executedAt: new Date(Date.now() - 3600000).toISOString(),
-        transactionHash: '4f826354b9d0e1a84f3c7d2b6e159a408c3d2e1b4f75e7a9c148f3b20d75a3e1',
-        feeStroops: '100'
+    try {
+      const response = await fetch(`/api/intents/user/${address || ''}`);
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          success: true,
+          intents: data.intents || []
+        };
       }
-    ];
+    } catch (e) {
+      // Backend unavailable, return empty list
+    }
 
     return {
       success: true,
-      intents: mockIntents
+      intents: []
     };
   }
 

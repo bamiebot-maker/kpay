@@ -1,74 +1,13 @@
 const SwarmEngine = require('../services/swarmEngine');
 const stellarService = require('../services/stellarService');
+const storageService = require('../services/storageService');
 
 class IntentController {
     constructor() {
         this.swarmEngine = new SwarmEngine();
+        this.storage = storageService;
         
-        // In-memory data store for intents
-        this.intents = new Map();
-        this.analytics = {
-            totalIntents: 0,
-            executedIntents: 0,
-            cancelledIntents: 0,
-            totalVolumeXLM: 0,
-            totalVolumeUSD: 0,
-            averageConfidence: 88,
-            stroopsSaved: '14,200 Stroops'
-        };
-
-        // Initialize with realistic Stellar testnet intents
-        this.initializeSampleData();
-        
-        console.log('✅ KPay IntentController (Stellar Ecosystem) initialized successfully');
-    }
-
-    initializeSampleData() {
-        const sample1 = {
-            id: 'stellar-intent-1',
-            sender: 'GD5J2HQNWQO7RXZVXY74H7M6J6P4J2Q235VAY7BQQM3K35N7XG7K6D4W',
-            receiver: 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGSNFHEYVXM3XOJMDS674JZ',
-            amount: '250',
-            token: 'XLM',
-            conditionType: 'time',
-            conditionValue: new Date(Date.now() - 3600000).toISOString(),
-            status: 'executed',
-            createdAt: new Date(Date.now() - 7200000).toISOString(),
-            executedAt: new Date(Date.now() - 3600000).toISOString(),
-            transactionHash: '5e7a9c148f3b20d75a3e14f826354b9d0e1a84f3c7d2b6e159a408c3d2e1b4f7',
-            feeStroops: '100',
-            swarmAnalysis: {
-                confidence: 94,
-                reason: 'Stellar base fee 100 stroops (~0.00001 XLM)'
-            }
-        };
-
-        const sample2 = {
-            id: 'stellar-intent-2',
-            sender: 'GD5J2HQNWQO7RXZVXY74H7M6J6P4J2Q235VAY7BQQM3K35N7XG7K6D4W',
-            receiver: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
-            amount: '50',
-            token: 'USDC',
-            conditionType: 'fee',
-            conditionValue: '120',
-            status: 'pending',
-            createdAt: new Date(Date.now() - 1800000).toISOString(),
-            transactionHash: null,
-            feeStroops: '100',
-            swarmAnalysis: {
-                confidence: 89,
-                reason: 'Stellar ledger capacity <20% - optimal inclusion window'
-            }
-        };
-
-        this.intents.set(sample1.id, sample1);
-        this.intents.set(sample2.id, sample2);
-        
-        this.analytics.totalIntents = 2;
-        this.analytics.executedIntents = 1;
-        this.analytics.totalVolumeXLM = 250;
-        this.analytics.totalVolumeUSD = 50;
-        this.analytics.averageConfidence = 91;
+        console.log('✅ KPay IntentController (Stellar Ecosystem) initialized with persistent storage');
     }
     
     createIntent = async (req, res) => {
@@ -101,14 +40,8 @@ class IntentController {
             const analysis = await this.swarmEngine.analyzeConditions(intentData);
             intentData.swarmAnalysis = analysis;
             
-            // Store intent
-            this.intents.set(intentData.id, intentData);
-            this.analytics.totalIntents++;
-            if (token === 'XLM') {
-                this.analytics.totalVolumeXLM += parseFloat(amount);
-            } else {
-                this.analytics.totalVolumeUSD += parseFloat(amount);
-            }
+            // Store intent persistently
+            this.storage.saveIntent(intentData);
             
             res.json({
                 success: true,
@@ -127,7 +60,7 @@ class IntentController {
     executeIntent = async (req, res) => {
         try {
             const { id } = req.params;
-            const intent = this.intents.get(id);
+            const intent = this.storage.getIntent(id);
             
             if (!intent) {
                 return res.status(404).json({ error: 'Intent not found' });
@@ -143,20 +76,21 @@ class IntentController {
             // Simulate 32-byte Stellar transaction hash (64 hex characters)
             const txHash = Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join('');
             
-            // Update intent
-            intent.status = 'executed';
-            intent.executedAt = new Date().toISOString();
-            intent.transactionHash = txHash;
-            intent.feeStroops = '100';
-            intent.finalAnalysis = finalAnalysis;
-            
-            this.analytics.executedIntents++;
+            // Update intent persistently
+            const updated = this.storage.updateIntent(id, {
+                status: 'executed',
+                executedAt: new Date().toISOString(),
+                transactionHash: txHash,
+                feeStroops: '100',
+                finalAnalysis: finalAnalysis
+            });
             
             console.log(`✅ Intent ${id} executed on Stellar Testnet (Tx: ${txHash.slice(0, 10)}...)`);
             
             res.json({
                 success: true,
                 intentId: id,
+                intent: updated,
                 transactionHash: txHash,
                 explorerUrl: `https://stellar.expert/explorer/testnet/tx/${txHash}`,
                 analysis: finalAnalysis,
@@ -172,7 +106,7 @@ class IntentController {
     cancelIntent = async (req, res) => {
         try {
             const { id } = req.params;
-            const intent = this.intents.get(id);
+            const intent = this.storage.getIntent(id);
             
             if (!intent) {
                 return res.status(404).json({ error: 'Intent not found' });
@@ -182,13 +116,15 @@ class IntentController {
                 return res.status(400).json({ error: `Intent is already ${intent.status}` });
             }
             
-            intent.status = 'cancelled';
-            intent.cancelledAt = new Date().toISOString();
-            this.analytics.cancelledIntents++;
+            const updated = this.storage.updateIntent(id, {
+                status: 'cancelled',
+                cancelledAt: new Date().toISOString()
+            });
             
             res.json({
                 success: true,
                 intentId: id,
+                intent: updated,
                 message: 'Intent successfully cancelled'
             });
         } catch (error) {
@@ -200,12 +136,11 @@ class IntentController {
     getUserIntents = (req, res) => {
         try {
             const { address } = req.params;
+            const allIntents = this.storage.getAllIntents();
             
-            // If specific address, filter or return all if demo address
-            const allIntents = Array.from(this.intents.values());
-            const userIntents = allIntents
-                .filter(intent => !address || intent.sender === address || intent.receiver === address || allIntents.length <= 5)
-                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            const userIntents = address
+                ? allIntents.filter(intent => intent.sender === address || intent.receiver === address)
+                : allIntents;
             
             res.json({
                 success: true,
@@ -222,20 +157,11 @@ class IntentController {
     getAnalytics = async (req, res) => {
         try {
             const networkStats = await stellarService.getNetworkStats();
-            const intents = Array.from(this.intents.values());
-            const confidenceSum = intents
-                .filter(intent => intent.swarmAnalysis)
-                .reduce((sum, intent) => sum + (intent.swarmAnalysis.confidence || 0), 0);
-            
-            const intentCountWithAnalysis = intents.filter(intent => intent.swarmAnalysis).length;
-            
-            this.analytics.averageConfidence = intentCountWithAnalysis > 0 
-                ? Math.round(confidenceSum / intentCountWithAnalysis) 
-                : 90;
+            const analytics = this.storage.getAnalytics();
             
             res.json({
                 success: true,
-                analytics: this.analytics,
+                analytics,
                 networkStats,
                 swarmStatus: this.swarmEngine.getSwarmStatus()
             });
@@ -244,6 +170,11 @@ class IntentController {
             console.error('Error fetching analytics:', error);
             res.status(500).json({ error: 'Internal server error' });
         }
+    };
+
+    clearAllData = (req, res) => {
+        this.storage.clear();
+        res.json({ success: true, message: 'All mock and stored data cleared' });
     };
 }
 

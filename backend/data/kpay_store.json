@@ -1,0 +1,12 @@
+{
+  "intents": {},
+  "analytics": {
+    "totalIntents": 0,
+    "executedIntents": 0,
+    "cancelledIntents": 0,
+    "totalVolumeXLM": 0,
+    "totalVolumeUSD": 0,
+    "averageConfidence": 90,
+    "stroopsSaved": "0 Stroops"
+  }
+}

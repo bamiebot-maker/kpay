@@ -12,7 +12,8 @@ router.post('/execute/:id', (req, res) => intentController.executeIntent(req, re
 // Cancel existing intent
 router.post('/cancel/:id', (req, res) => intentController.cancelIntent(req, res));
 
-// Get user's intents
+// Get user's intents (supports with or without address param)
+router.get('/user', (req, res) => intentController.getUserIntents(req, res));
 router.get('/user/:address', (req, res) => intentController.getUserIntents(req, res));
 
 // Get analytics overview
