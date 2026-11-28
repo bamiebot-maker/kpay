@@ -1,0 +1,40 @@
+name: KPay CI Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-and-build:
+    name: Audit, Test, and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install backend dependencies
+        run: cd backend && npm ci
+
+      - name: Install frontend dependencies
+        run: cd frontend && npm ci
+
+      - name: Run Stellar QA & Migration Audit
+        run: node test/stellar-qa-audit.cjs
+
+      - name: Run Backend & Swarm Test Suite
+        run: node backend/test-stellar.js
+
+      - name: Build Frontend Application
+        run: npm run build --prefix frontend
