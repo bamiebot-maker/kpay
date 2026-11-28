@@ -1,5 +1,6 @@
 import React, { createContext, useReducer, useEffect, useCallback } from 'react';
 import stellarService from '../services/stellarService';
+import firebaseService from '../services/firebaseService';
 
 const AppContext = createContext();
 
@@ -273,6 +274,7 @@ export function AppProvider({ children }) {
           const apiData = await response.json();
           if (apiData.success && apiData.intent) {
             dispatch({ type: 'ADD_INTENT', payload: apiData.intent });
+            firebaseService.saveIntent(apiData.intent);
             backendSaved = true;
             return { success: true, intent: apiData.intent };
           }
@@ -303,6 +305,7 @@ export function AppProvider({ children }) {
           };
           
           dispatch({ type: 'ADD_INTENT', payload: newIntent });
+          firebaseService.saveIntent(newIntent);
           return { success: true, intent: newIntent };
         }
       }
@@ -323,15 +326,16 @@ export function AppProvider({ children }) {
         if (response.ok) {
           const data = await response.json();
           if (data.success) {
+            const updates = {
+              status: 'executed',
+              executedAt: new Date().toISOString(),
+              transactionHash: data.transactionHash
+            };
             dispatch({
               type: 'UPDATE_INTENT',
-              payload: {
-                id: intentId,
-                status: 'executed',
-                executedAt: new Date().toISOString(),
-                transactionHash: data.transactionHash
-              }
+              payload: { id: intentId, ...updates }
             });
+            firebaseService.updateIntent(intentId, updates);
             refreshAccountBalance();
             return data;
           }
@@ -343,15 +347,16 @@ export function AppProvider({ children }) {
       // Local fallback
       const result = await stellarService.executeIntent(intentId);
       if (result.success) {
+        const updates = {
+          status: 'executed',
+          executedAt: result.executedAt,
+          transactionHash: result.transactionHash
+        };
         dispatch({
           type: 'UPDATE_INTENT',
-          payload: {
-            id: intentId,
-            status: 'executed',
-            executedAt: result.executedAt,
-            transactionHash: result.transactionHash
-          }
+          payload: { id: intentId, ...updates }
         });
+        firebaseService.updateIntent(intentId, updates);
         refreshAccountBalance();
         return result;
       }
@@ -373,14 +378,15 @@ export function AppProvider({ children }) {
         if (response.ok) {
           const data = await response.json();
           if (data.success) {
+            const updates = {
+              status: 'cancelled',
+              cancelledAt: new Date().toISOString()
+            };
             dispatch({
               type: 'UPDATE_INTENT',
-              payload: {
-                id: intentId,
-                status: 'cancelled',
-                cancelledAt: new Date().toISOString()
-              }
+              payload: { id: intentId, ...updates }
             });
+            firebaseService.updateIntent(intentId, updates);
             return data;
           }
         }
@@ -388,14 +394,15 @@ export function AppProvider({ children }) {
 
       const result = await stellarService.cancelIntent(intentId);
       if (result.success) {
+        const updates = {
+          status: 'cancelled',
+          cancelledAt: result.cancelledAt
+        };
         dispatch({
           type: 'UPDATE_INTENT',
-          payload: {
-            id: intentId,
-            status: 'cancelled',
-            cancelledAt: result.cancelledAt
-          }
+          payload: { id: intentId, ...updates }
         });
+        firebaseService.updateIntent(intentId, updates);
         return result;
       }
       return { success: false, error: 'Cancel failed' };
@@ -416,10 +423,28 @@ export function AppProvider({ children }) {
     return `https://stellar.expert/explorer/testnet/${type}/${hash}`;
   };
 
-  // Auto-connect and polling on start
+  // Auto-connect and polling on start + real-time Firestore sync
   useEffect(() => {
     loadNetworkStats();
     loadUserIntents();
+
+    // Subscribe to real-time Firestore updates across all clients
+    const unsubFirestore = firebaseService.subscribeToIntents((realtimeIntents) => {
+      if (realtimeIntents && realtimeIntents.length > 0) {
+        dispatch({ type: 'SET_INTENTS', payload: realtimeIntents });
+        const executed = realtimeIntents.filter(i => i.status === 'executed').length;
+        const totalVol = realtimeIntents.reduce((sum, i) => sum + (parseFloat(i.amount) || 0), 0);
+        dispatch({
+          type: 'SET_ANALYTICS',
+          payload: {
+            totalIntents: realtimeIntents.length,
+            executedIntents: executed,
+            totalVolume: totalVol
+          }
+        });
+      }
+    });
+
     if (localStorage.getItem('kpay-connected') === 'true') {
       connectWallet('auto');
     }
@@ -432,7 +457,10 @@ export function AppProvider({ children }) {
       }
     }, 15000);
 
-    return () => clearInterval(interval);
+    return () => {
+      if (unsubFirestore) unsubFirestore();
+      clearInterval(interval);
+    };
   }, [loadNetworkStats, loadUserIntents, connectWallet, refreshAccountBalance, state.isConnected, state.user.address]);
 
   const value = {

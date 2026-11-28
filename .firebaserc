@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "kpay-stellar"
+  },
+  "targets": {},
+  "etags": {}
+}
