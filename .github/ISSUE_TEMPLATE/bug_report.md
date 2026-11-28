@@ -1,23 +1,24 @@
 ---
-name: Bug Report
-about: Create a report to help us improve KPay
-title: 'fix: '
-labels: ['bug', 'drips-wave']
-assignees: ''
+name: "🐛 Bug Report"
+about: "Report an issue or unexpected behavior in KPay"
+title: "[BUG]: "
+labels: ["bug"]
+assignees: []
 ---
 
-## 🐛 Bug Description
-A clear and concise description of the bug.
+### 🐛 Problem Description
+<!-- Clear and concise description of the bug -->
 
-## 🔄 Steps to Reproduce
+### 🔄 Steps to Reproduce
 1. Go to '...'
 2. Click on '....'
-3. See error
+3. Observe error: '....'
 
-## 🎯 Expected Behavior
-What should happen instead.
+### 💻 Expected Behavior
+<!-- What you expected to happen -->
 
-## 🖥️ Environment
-- OS: [e.g. Windows, macOS, Linux, iOS, Android]
-- Browser: [e.g. Chrome, Brave, Safari]
-- Wallet: [e.g. Freighter, 1-Click Keypair Sandbox]
+### 📱 Environment Info
+- OS: [e.g. Windows, macOS, Linux]
+- Browser: [e.g. Chrome, Firefox]
+- Wallet: [Freighter / Sandbox]
+- Network: Stellar Testnet
