@@ -106,12 +106,14 @@ Navigate to `http://localhost:5173`:
 
 ---
 
-## 📜 Soroban Smart Contract
+## 📜 Soroban Smart Contract & Architecture
 
-The core smart contract is located in `contracts/soroban_kpay/`:
-- **`src/lib.rs`**: Soroban Rust contract with `create_intent`, `execute_intent`, and `cancel_intent` using native `Address::require_auth()`.
-- **`Cargo.toml`**: Soroban SDK configuration.
-- **`README.md`**: Build and deployment instructions with `soroban-cli`.
+- **Technical Architecture & Ecosystem Positioning:** See [`docs/technical-architecture.md`](docs/technical-architecture.md) for the full SCF-aligned system diagram, On-Chain vs. Off-Chain state breakdown, security threat model, and ecosystem differentiation.
+- **Intent Flow Guide:** See [`docs/flow-outline.md`](docs/flow-outline.md) for the step-by-step intent lifecycle.
+- **Soroban Smart Contract (`contracts/soroban_kpay/`):**
+  - **`src/lib.rs`**: Soroban Protocol 21 Rust contract with SAC token escrow (`token::Client`), Protocol 21 state archival TTL extension (`extend_ttl`), `create_intent`, `execute_intent`, `cancel_intent`, and `#[cfg(test)]` unit tests using `Address::require_auth()`.
+  - **`Cargo.toml`**: Soroban SDK `21.0.0` configuration.
+  - **`README.md`**: Build and deployment instructions with `stellar` / `soroban` CLI.
 
 ---
 

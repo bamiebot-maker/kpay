@@ -106,7 +106,9 @@ const Dashboard = () => {
     try {
       const res = await executeIntent(intentId);
       if (res && res.success) {
-        alert('✅ Payment intent executed on Stellar consensus!');
+        alert(`✅ Settled on Stellar Testnet!\nTx Hash: ${res.transactionHash}\nOperation: ${res.operationType || 'payment'}`);
+      } else {
+        alert(res?.error || 'Execution failed on Stellar Testnet');
       }
     } finally {
       setExecutingId(null);
@@ -656,7 +658,11 @@ const Dashboard = () => {
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#B9F046]/20 text-[#B9F046]">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      intent.status === 'executed'
+                        ? 'bg-[#B9F046]/20 text-[#B9F046]'
+                        : 'bg-amber-400/20 text-amber-400'
+                    }`}>
                       {intent.status?.toUpperCase()}
                     </span>
                     {intent.status === 'pending' && (
@@ -667,6 +673,17 @@ const Dashboard = () => {
                       >
                         {executingId === intent.id ? '...' : 'Settle'}
                       </button>
+                    )}
+                    {intent.status === 'executed' && intent.transactionHash && (
+                      <a
+                        href={`https://stellar.expert/explorer/testnet/tx/${intent.transactionHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-1.5 rounded-lg bg-white/[0.05] text-[#B9F046] hover:bg-white/10"
+                        title="View on Stellar.Expert"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
                     )}
                   </div>
                 </div>

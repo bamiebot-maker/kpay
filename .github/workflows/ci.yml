@@ -38,3 +38,22 @@ jobs:
 
       - name: Build Frontend Application
         run: npm run build --prefix frontend
+
+  soroban-contract:
+    name: Soroban Rust Unit Tests & WASM Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Run Soroban Contract Tests
+        run: cargo test --manifest-path contracts/soroban_kpay/Cargo.toml
+
+      - name: Build Soroban WASM Artifact
+        run: cargo build --manifest-path contracts/soroban_kpay/Cargo.toml --target wasm32-unknown-unknown --release

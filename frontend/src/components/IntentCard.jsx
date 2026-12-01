@@ -98,7 +98,7 @@ const IntentCard = ({ intent }) => {
 
           {/* Explorer Link */}
           {intent.transactionHash && (
-            <div className="mt-2.5">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <a
                 href={`https://stellar.expert/explorer/testnet/tx/${intent.transactionHash}`}
                 target="_blank"
@@ -108,6 +108,16 @@ const IntentCard = ({ intent }) => {
                 <span>Tx: {intent.transactionHash.slice(0, 10)}...{intent.transactionHash.slice(-6)}</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
+              {intent.onChain && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#B9F046]/15 text-[#B9F046] border border-[#B9F046]/30">
+                  VERIFIED ON TESTNET{intent.operationType ? ` • ${intent.operationType.toUpperCase()}` : ''}
+                </span>
+              )}
+              {intent.simulationMode && !intent.onChain && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 text-[#8E9893]">
+                  API TEST RUN
+                </span>
+              )}
             </div>
           )}
         </div>

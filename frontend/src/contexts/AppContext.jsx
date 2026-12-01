@@ -292,15 +292,20 @@ export function AppProvider({ children }) {
             receiver: intentData.receiver,
             amount: intentData.amount,
             token: intentData.token || 'XLM',
+            destToken: intentData.destToken || intentData.token || 'XLM',
+            isPathPayment: !!intentData.isPathPayment,
+            isClaimableBalance: !!intentData.isClaimableBalance,
+            reclaimDays: intentData.reclaimDays || '30',
             conditionType: intentData.conditionType,
             conditionValue: intentData.conditionValue,
             status: 'pending',
+            onChain: false,
             createdAt: new Date().toISOString(),
-            transactionHash: result.transactionHash,
-            feeStroops: '100',
+            transactionHash: null,
+            feeStroops: String(state.networkStats?.gasPrice?.current || 100),
             swarmAnalysis: intentData.swarmAnalysis || {
-              confidence: Math.floor(Math.random() * 15) + 85,
-              reason: 'Stellar base fee 100 stroops (~0.00001 XLM)'
+              confidence: 92,
+              reason: `Stellar base fee ${state.networkStats?.gasPrice?.current || 100} stroops (~0.00001 XLM)`
             }
           };
           
@@ -315,55 +320,56 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Execute intent
+  // Execute intent on real Stellar Testnet first, then persist verified hash to backend & Firestore
   const executeIntent = async (intentId) => {
     try {
-      // Try backend first
-      try {
-        const response = await fetch(`/api/intents/execute/${intentId}`, {
-          method: 'POST'
-        });
-        if (response.ok) {
-          const data = await response.json();
-          if (data.success) {
-            const updates = {
-              status: 'executed',
-              executedAt: new Date().toISOString(),
-              transactionHash: data.transactionHash
-            };
-            dispatch({
-              type: 'UPDATE_INTENT',
-              payload: { id: intentId, ...updates }
-            });
-            firebaseService.updateIntent(intentId, updates);
-            refreshAccountBalance();
-            return data;
-          }
-        }
-      } catch (e) {
-        // Fallback
+      const targetIntent = state.recentIntents.find((i) => i.id === intentId);
+      if (!targetIntent) {
+        return { success: false, error: 'Intent not found in active queue.' };
       }
 
-      // Local fallback
-      const result = await stellarService.executeIntent(intentId);
-      if (result.success) {
-        const updates = {
-          status: 'executed',
-          executedAt: result.executedAt,
-          transactionHash: result.transactionHash
-        };
-        dispatch({
-          type: 'UPDATE_INTENT',
-          payload: { id: intentId, ...updates }
-        });
-        firebaseService.updateIntent(intentId, updates);
-        refreshAccountBalance();
-        return result;
+      // 1. Build, sign (Freighter or Sandbox Keypair), and submit real tx to Stellar Testnet
+      const onChainResult = await stellarService.executeOnChainIntent(targetIntent);
+      if (!onChainResult.success || !onChainResult.transactionHash) {
+        return { success: false, error: onChainResult.error || 'On-chain Stellar execution failed.' };
       }
-      return { success: false, error: 'Execution failed' };
+
+      const updates = {
+        status: 'executed',
+        executedAt: onChainResult.executedAt || new Date().toISOString(),
+        transactionHash: onChainResult.transactionHash,
+        ledger: onChainResult.ledger || null,
+        onChain: true,
+        operationType: onChainResult.operationType || 'payment',
+        explorerUrl: onChainResult.explorerUrl
+      };
+
+      // 2. Notify backend API with verified on-chain hash (best-effort)
+      try {
+        await fetch(`/api/intents/execute/${intentId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates)
+        });
+      } catch (e) {
+        // Backend optional in pure static hosting mode
+      }
+
+      // 3. Update local state & Firestore real-time store
+      dispatch({
+        type: 'UPDATE_INTENT',
+        payload: { id: intentId, ...updates }
+      });
+      await firebaseService.updateIntent(intentId, updates);
+      refreshAccountBalance();
+
+      return {
+        ...onChainResult,
+        intent: { ...targetIntent, ...updates }
+      };
     } catch (error) {
       console.error('Execute intent error:', error);
-      return { success: false, error: error.message };
+      return { success: false, error: error.message || 'Stellar Testnet execution failed' };
     }
   };
 

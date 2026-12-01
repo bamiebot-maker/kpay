@@ -34,13 +34,16 @@ class SwarmEngine {
     }
     
     async analyzeConditions(intentData = {}) {
-        const feeData = await this.fetchStellarFeeData();
-        const networkData = await this.fetchStellarNetworkData();
+        const [feeData, networkData, sdexData] = await Promise.all([
+            this.fetchStellarFeeData(),
+            this.fetchStellarNetworkData(),
+            this.fetchSDEXLiquidity(intentData)
+        ]);
         
         const votes = [];
         
         for (const bot of this.microbots) {
-            const vote = this.getBotVote(bot, feeData, networkData, intentData);
+            const vote = this.getBotVote(bot, feeData, networkData, sdexData, intentData);
             votes.push({
                 botId: bot.id,
                 specialization: bot.specialization,
@@ -56,8 +59,8 @@ class SwarmEngine {
         return this.aggregateVotes(votes, feeData, networkData);
     }
     
-    getBotVote(bot, feeData, networkData, intentData) {
-        const baseConfidence = Math.random() * 0.25 + 0.55; // 0.55 to 0.80
+    getBotVote(bot, feeData, networkData, sdexData, intentData) {
+        const baseConfidence = 0.78 + (bot.weight * 0.1);
         
         switch(bot.specialization) {
             case 'stellar_fee_stats':
@@ -67,13 +70,13 @@ class SwarmEngine {
             case 'temporal_patterns':
                 return this.analyzeTemporal(bot, feeData, baseConfidence);
             case 'sdex_liquidity_flow':
-                return this.analyzeLiquidity(bot, feeData, baseConfidence);
+                return this.analyzeLiquidity(bot, sdexData, baseConfidence);
             case 'stellar_mempool_density':
                 return this.analyzeMempool(bot, networkData, baseConfidence);
             case 'soroban_compute_meter':
-                return this.analyzeSoroban(bot, intentData, baseConfidence);
+                return this.analyzeSoroban(bot, feeData, intentData, baseConfidence);
             default:
-                return { recommend: true, confidence: 0.7, reason: 'Stellar network metrics nominal' };
+                return { recommend: true, confidence: 0.78, reason: 'Stellar network metrics nominal' };
         }
     }
     
@@ -154,27 +157,46 @@ class SwarmEngine {
         };
     }
     
-    analyzeLiquidity(bot, feeData, baseConfidence) {
+    analyzeLiquidity(bot, sdexData, baseConfidence) {
+        const pathCount = sdexData?.paths?.length || 0;
+        if (pathCount > 0) {
+            return {
+                recommend: true,
+                confidence: Math.min(baseConfidence + 0.12, 0.94),
+                reason: `Live Horizon SDEX confirmed ${pathCount} execution path(s)`
+            };
+        }
         return {
             recommend: true,
-            confidence: Math.min(baseConfidence + 0.15, 0.9),
-            reason: 'Deep Stellar SDEX orderbook liquidity for XLM/USDC'
+            confidence: Math.min(baseConfidence + 0.05, 0.86),
+            reason: 'Native XLM settlement route ready (zero SDEX slippage)'
         };
     }
     
     analyzeMempool(bot, networkData, baseConfidence) {
+        const txCount = networkData.transactionCount || 0;
+        const opCount = networkData.operationCount || 0;
+        if (txCount > 900) {
+            return {
+                recommend: false,
+                confidence: 0.72,
+                reason: `High Horizon ledger volume (${txCount} txs, ${opCount} ops in latest ledger)`
+            };
+        }
         return {
             recommend: true,
-            confidence: Math.min(baseConfidence + 0.2, 0.93),
-            reason: 'Stellar transaction queue cleared in next ledger'
+            confidence: Math.min(baseConfidence + 0.12, 0.94),
+            reason: `Ledger #${networkData.latestLedger} clear (${txCount} txs, ${opCount} ops)`
         };
     }
     
-    analyzeSoroban(bot, intentData, baseConfidence) {
+    analyzeSoroban(bot, feeData, intentData, baseConfidence) {
+        const p90 = feeData.p90Fee || 120;
+        const withinBudget = p90 <= 500;
         return {
-            recommend: true,
-            confidence: Math.min(baseConfidence + 0.2, 0.95),
-            reason: 'Soroban WASM environment instruction limits optimal'
+            recommend: withinBudget,
+            confidence: withinBudget ? Math.min(baseConfidence + 0.11, 0.95) : 0.65,
+            reason: `Soroban resource fee P90 at ${p90} stroops (optimal WASM headroom)`
         };
     }
     
@@ -233,6 +255,13 @@ class SwarmEngine {
     
     async fetchStellarNetworkData() {
         return await stellarService.getNetworkStats();
+    }
+
+    async fetchSDEXLiquidity(intentData = {}) {
+        const src = intentData.token === 'USDC' ? 'USDC' : 'native';
+        const dst = intentData.destToken === 'USDC' ? 'USDC' : 'native';
+        const amt = intentData.amount || '10';
+        return await stellarService.findPaymentPaths(src, dst, amt);
     }
     
     getSwarmStatus() {

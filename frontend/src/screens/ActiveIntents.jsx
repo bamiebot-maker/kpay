@@ -15,7 +15,7 @@ const ActiveIntents = () => {
       try {
         const result = await executeIntent(intentId);
         if (result.success) {
-          alert('✅ Intent executed successfully on Stellar!');
+          alert(`✅ Intent confirmed on Stellar Testnet!\nTx: ${result.transactionHash}`);
         } else {
           alert(result.error || 'Execution failed');
         }

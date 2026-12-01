@@ -1,9 +1,15 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contractimpl, contracttype, symbol_short, Address, Env, IntoVal, String, Symbol, Vec
+    contract, contractimpl, contracttype, symbol_short, token, Address, Env, Symbol,
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+const DAY_IN_LEDGERS: u32 = 17280;
+const INSTANCE_BUMP_AMOUNT: u32 = 7 * DAY_IN_LEDGERS;
+const INSTANCE_LIFETIME_THRESHOLD: u32 = DAY_IN_LEDGERS;
+const PERSISTENT_BUMP_AMOUNT: u32 = 30 * DAY_IN_LEDGERS;
+const PERSISTENT_LIFETIME_THRESHOLD: u32 = 7 * DAY_IN_LEDGERS;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[contracttype]
 pub enum ConditionType {
     Time = 0,
@@ -11,7 +17,7 @@ pub enum ConditionType {
     Manual = 2,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[contracttype]
 pub enum IntentStatus {
     Pending = 0,
@@ -19,7 +25,7 @@ pub enum IntentStatus {
     Cancelled = 2,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[contracttype]
 pub struct PaymentIntent {
     pub id: u64,
@@ -28,7 +34,7 @@ pub struct PaymentIntent {
     pub amount: i128,
     pub token: Address,
     pub condition_type: ConditionType,
-    pub condition_value: u64, // Timestamp or max fee in stroops
+    pub condition_value: u64, // Unix timestamp or max fee in stroops
     pub status: IntentStatus,
     pub created_at: u64,
     pub executed_at: u64,
@@ -49,9 +55,12 @@ impl KPayContract {
         }
         env.storage().instance().set(&ADMIN, &admin);
         env.storage().instance().set(&INTENT_COUNT, &0u64);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_LIFETIME_THRESHOLD, INSTANCE_BUMP_AMOUNT);
     }
 
-    /// Create an automated payment intent
+    /// Create an automated payment intent and escrow tokens inside the contract via SAC
     pub fn create_intent(
         env: Env,
         sender: Address,
@@ -66,6 +75,15 @@ impl KPayContract {
         if amount <= 0 {
             panic!("Amount must be greater than zero");
         }
+
+        // Extend contract instance TTL under Soroban Protocol 21 archival rules
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_LIFETIME_THRESHOLD, INSTANCE_BUMP_AMOUNT);
+
+        // Lock escrowed funds in this contract via Stellar Asset Contract (SAC)
+        let token_client = token::Client::new(&env, &token);
+        token_client.transfer(&sender, &env.current_contract_address(), &amount);
 
         let mut intent_count: u64 = env.storage().instance().get(&INTENT_COUNT).unwrap_or(0);
         intent_count += 1;
@@ -91,9 +109,14 @@ impl KPayContract {
             executed_at: 0,
         };
 
-        // Persist intent by ID
+        // Persist intent by ID with TTL bump
         let intent_key = (symbol_short!("INTENT"), intent_count);
         env.storage().persistent().set(&intent_key, &new_intent);
+        env.storage().persistent().extend_ttl(
+            &intent_key,
+            PERSISTENT_LIFETIME_THRESHOLD,
+            PERSISTENT_BUMP_AMOUNT,
+        );
 
         // Update intent count
         env.storage().instance().set(&INTENT_COUNT, &intent_count);
@@ -107,9 +130,13 @@ impl KPayContract {
         intent_count
     }
 
-    /// Execute a pending intent when verified by Swarm or caller
+    /// Execute a pending intent and release escrowed funds to receiver
     pub fn execute_intent(env: Env, intent_id: u64, executor: Address) -> bool {
         executor.require_auth();
+
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_LIFETIME_THRESHOLD, INSTANCE_BUMP_AMOUNT);
 
         let intent_key = (symbol_short!("INTENT"), intent_id);
         let mut intent: PaymentIntent = env
@@ -122,7 +149,7 @@ impl KPayContract {
             panic!("Intent not pending");
         }
 
-        // Verify condition
+        // Verify execution condition
         let current_time = env.ledger().timestamp();
         match intent.condition_type {
             ConditionType::Time => {
@@ -130,15 +157,35 @@ impl KPayContract {
                     panic!("Time condition not yet satisfied");
                 }
             }
-            ConditionType::StellarFee | ConditionType::Manual => {
-                // Verified by caller/swarm executor
+            ConditionType::StellarFee => {
+                // Only sender or designated contract admin may attest off-ledger fee condition
+                let admin: Option<Address> = env.storage().instance().get(&ADMIN);
+                let is_sender = executor == intent.sender;
+                let is_admin = admin.map_or(false, |a| a == executor);
+                if !is_sender && !is_admin {
+                    panic!("Unauthorized fee condition executor");
+                }
+            }
+            ConditionType::Manual => {
+                if executor != intent.sender {
+                    panic!("Only sender can trigger manual intent");
+                }
             }
         }
 
-        // Update intent status
+        // Update intent status before token transfer
         intent.status = IntentStatus::Executed;
         intent.executed_at = current_time;
         env.storage().persistent().set(&intent_key, &intent);
+        env.storage().persistent().extend_ttl(
+            &intent_key,
+            PERSISTENT_LIFETIME_THRESHOLD,
+            PERSISTENT_BUMP_AMOUNT,
+        );
+
+        // Release escrowed tokens from contract to recipient
+        let token_client = token::Client::new(&env, &intent.token);
+        token_client.transfer(&env.current_contract_address(), &intent.receiver, &intent.amount);
 
         // Emit execution event
         env.events().publish(
@@ -149,9 +196,13 @@ impl KPayContract {
         true
     }
 
-    /// Cancel a pending intent by the sender
+    /// Cancel a pending intent by the sender and refund escrowed tokens
     pub fn cancel_intent(env: Env, intent_id: u64, sender: Address) -> bool {
         sender.require_auth();
+
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_LIFETIME_THRESHOLD, INSTANCE_BUMP_AMOUNT);
 
         let intent_key = (symbol_short!("INTENT"), intent_id);
         let mut intent: PaymentIntent = env
@@ -170,6 +221,15 @@ impl KPayContract {
 
         intent.status = IntentStatus::Cancelled;
         env.storage().persistent().set(&intent_key, &intent);
+        env.storage().persistent().extend_ttl(
+            &intent_key,
+            PERSISTENT_LIFETIME_THRESHOLD,
+            PERSISTENT_BUMP_AMOUNT,
+        );
+
+        // Refund escrowed tokens back to sender
+        let token_client = token::Client::new(&env, &intent.token);
+        token_client.transfer(&env.current_contract_address(), &intent.sender, &intent.amount);
 
         // Emit cancellation event
         env.events().publish(
@@ -192,5 +252,113 @@ impl KPayContract {
     /// Get total intent count
     pub fn get_intent_count(env: Env) -> u64 {
         env.storage().instance().get(&INTENT_COUNT).unwrap_or(0)
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use soroban_sdk::testutils::{Address as _, Ledger};
+    use soroban_sdk::{token, Address, Env};
+
+    fn setup_token<'a>(
+        env: &Env,
+        admin: &Address,
+    ) -> (Address, token::Client<'a>, token::StellarAssetClient<'a>) {
+        let sac = env.register_stellar_asset_contract_v2(admin.clone());
+        let token_addr = sac.address();
+        let client = token::Client::new(env, &token_addr);
+        let admin_client = token::StellarAssetClient::new(env, &token_addr);
+        (token_addr, client, admin_client)
+    }
+
+    #[test]
+    fn test_create_and_execute_time_locked_escrow() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let (token_addr, token_client, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &1000);
+        client.init(&admin);
+
+        env.ledger().with_mut(|li| {
+            li.timestamp = 100;
+        });
+
+        let intent_id = client.create_intent(&sender, &receiver, &token_addr, &250, &0, &200);
+        assert_eq!(intent_id, 1);
+        assert_eq!(token_client.balance(&sender), 750);
+        assert_eq!(token_client.balance(&contract_id), 250);
+
+        // Advance ledger past unlock timestamp
+        env.ledger().with_mut(|li| {
+            li.timestamp = 205;
+        });
+
+        let ok = client.execute_intent(&intent_id, &admin);
+        assert!(ok);
+        assert_eq!(token_client.balance(&contract_id), 0);
+        assert_eq!(token_client.balance(&receiver), 250);
+
+        let saved = client.get_intent(&intent_id);
+        assert_eq!(saved.status, IntentStatus::Executed);
+    }
+
+    #[test]
+    fn test_cancel_intent_refunds_escrow() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let (token_addr, token_client, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &500);
+        client.init(&admin);
+
+        let intent_id = client.create_intent(&sender, &receiver, &token_addr, &300, &2, &0);
+        assert_eq!(token_client.balance(&sender), 200);
+        assert_eq!(token_client.balance(&contract_id), 300);
+
+        let cancelled = client.cancel_intent(&intent_id, &sender);
+        assert!(cancelled);
+        assert_eq!(token_client.balance(&sender), 500);
+        assert_eq!(token_client.balance(&contract_id), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "Time condition not yet satisfied")]
+    fn test_execute_before_timelock_panics() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let (token_addr, _, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &500);
+        client.init(&admin);
+
+        env.ledger().with_mut(|li| {
+            li.timestamp = 100;
+        });
+
+        let intent_id = client.create_intent(&sender, &receiver, &token_addr, &100, &0, &500);
+        client.execute_intent(&intent_id, &admin);
     }
 }

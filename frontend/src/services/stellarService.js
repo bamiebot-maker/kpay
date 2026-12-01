@@ -1,52 +1,74 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
 import {
   isConnected as isFreighterConnected,
-  getPublicKey as getFreighterPublicKey,
-  getNetwork as getFreighterNetwork,
+  requestAccess as requestFreighterAccess,
+  getAddress as getFreighterAddress,
+  getNetworkDetails as getFreighterNetworkDetails,
   signTransaction as signFreighterTx
 } from '@stellar/freighter-api';
 
+// Well-known Stellar Testnet USDC issuer (Circle / Stellar Development Foundation testnet faucet)
+const TESTNET_ASSETS = {
+  XLM: StellarSdk.Asset.native(),
+  USDC: new StellarSdk.Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5'),
+  EURC: new StellarSdk.Asset('EURC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5')
+};
+
 class StellarService {
   constructor() {
-    this.server = new StellarSdk.Horizon.Server('https://horizon-testnet.stellar.org');
+    this.horizonUrl = 'https://horizon-testnet.stellar.org';
+    this.server = new StellarSdk.Horizon.Server(this.horizonUrl);
     this.networkPassphrase = StellarSdk.Networks.TESTNET;
     this.walletType = null; // 'freighter' | 'testnet_keypair'
     this.publicKey = null;
-    this.secretKey = null; // Only stored locally for demo testnet sandbox keypair
+    this.secretKey = null; // Stored locally only for ephemeral Testnet Sandbox keypair
     this.network = 'TESTNET';
   }
 
-  // Check if Freighter extension is installed
+  // Check if Freighter extension is installed (supports @stellar/freighter-api v6 object return)
   async isFreighterAvailable() {
     try {
-      const connected = await isFreighterConnected();
-      return !!connected;
+      const res = await isFreighterConnected();
+      if (typeof res === 'boolean') return res;
+      return !!(res && res.isConnected && !res.error);
     } catch (e) {
       return false;
     }
   }
 
-  // Check if mobile device
   isMobile() {
     return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
   }
 
-  // Connect via Freighter Wallet
+  // Connect via Freighter Wallet (@stellar/freighter-api v6+)
   async connectFreighter() {
     try {
       const isAvailable = await this.isFreighterAvailable();
       if (!isAvailable) {
         return {
           success: false,
-          error: 'Freighter wallet extension not detected. Please install Freighter or use 1-Click Instant Testnet Wallet.'
+          error: 'Freighter wallet extension not detected. Install Freighter or use 1-Click Instant Testnet Sandbox.'
         };
       }
 
-      const publicKey = await getFreighterPublicKey();
-      if (!publicKey) {
+      const accessRes = await requestFreighterAccess();
+      if (accessRes?.error) {
         return {
           success: false,
-          error: 'No Stellar public key returned from Freighter.'
+          error: accessRes.error.message || 'Freighter access denied by user.'
+        };
+      }
+
+      let publicKey = accessRes?.address;
+      if (!publicKey) {
+        const addrRes = await getFreighterAddress();
+        publicKey = addrRes?.address;
+      }
+
+      if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
+        return {
+          success: false,
+          error: 'No valid Stellar public key returned from Freighter.'
         };
       }
 
@@ -56,18 +78,26 @@ class StellarService {
 
       let networkName = 'TESTNET';
       try {
-        networkName = await getFreighterNetwork();
-      } catch (e) {}
+        const netDetails = await getFreighterNetworkDetails();
+        if (netDetails?.network) {
+          networkName = netDetails.network;
+        }
+        if (netDetails?.networkPassphrase) {
+          this.networkPassphrase = netDetails.networkPassphrase;
+        }
+      } catch (e) {
+        this.networkPassphrase = StellarSdk.Networks.TESTNET;
+      }
 
       this.network = networkName;
 
-      // Fetch balance from Horizon
-      const balance = await this.getBalance(this.publicKey);
+      const balances = await this.getAccountBalance(this.publicKey);
 
       return {
         success: true,
         address: this.publicKey,
-        balance: `${balance} XLM`,
+        balance: `${balances.XLM} XLM`,
+        balances,
         network: `Stellar ${networkName}`,
         walletType: 'Freighter'
       };
@@ -80,7 +110,7 @@ class StellarService {
     }
   }
 
-  // 1-Click Instant Testnet Wallet (creates funded Stellar keypair via Friendbot)
+  // 1-Click Instant Testnet Wallet (generates & funds a real Stellar Testnet keypair via Friendbot)
   async connectInstantTestnetWallet(existingSecret = null) {
     try {
       let keypair;
@@ -107,24 +137,26 @@ class StellarService {
       this.publicKey = keypair.publicKey();
       this.secretKey = keypair.secret();
       this.network = 'TESTNET';
+      this.networkPassphrase = StellarSdk.Networks.TESTNET;
 
       localStorage.setItem('kpay_stellar_secret', this.secretKey);
       localStorage.setItem('kpay_stellar_public', this.publicKey);
 
-      // Check if account exists, otherwise fund with Friendbot
-      let balance = '10000.0000';
+      let balance = '0.0000';
       try {
         const account = await this.server.loadAccount(this.publicKey);
         const nativeBalance = account.balances.find(b => b.asset_type === 'native');
-        if (nativeBalance) {
-          balance = parseFloat(nativeBalance.balance).toFixed(4);
-        }
+        balance = nativeBalance ? parseFloat(nativeBalance.balance).toFixed(4) : '0.0000';
       } catch (e) {
-        try {
-          await this.fundWithFriendbot(this.publicKey);
-          balance = '10000.0000';
-        } catch (err) {
-          console.warn('Friendbot rate limit or offline, using simulated testnet balance');
+        const funded = await this.fundWithFriendbot(this.publicKey);
+        if (funded) {
+          try {
+            const account = await this.server.loadAccount(this.publicKey);
+            const nativeBalance = account.balances.find(b => b.asset_type === 'native');
+            balance = nativeBalance ? parseFloat(nativeBalance.balance).toFixed(4) : '10000.0000';
+          } catch (reloadErr) {
+            balance = '10000.0000';
+          }
         }
       }
 
@@ -175,29 +207,42 @@ class StellarService {
     return this.connectInstantTestnetWallet();
   }
 
-  // Get balance for account
-  async getBalance(publicKey) {
+  // Fetch multi-asset balances from Stellar Horizon
+  async getAccountBalance(publicKey) {
     try {
       const account = await this.server.loadAccount(publicKey);
-      const nativeBalance = account.balances.find(b => b.asset_type === 'native');
-      return nativeBalance ? parseFloat(nativeBalance.balance).toFixed(4) : '0.0000';
+      const balances = { XLM: '0.0000' };
+      for (const b of account.balances) {
+        if (b.asset_type === 'native') {
+          balances.XLM = parseFloat(b.balance).toFixed(4);
+        } else if (b.asset_code) {
+          balances[b.asset_code] = parseFloat(b.balance).toFixed(4);
+        }
+      }
+      return balances;
     } catch (e) {
-      return '10000.0000';
+      return { XLM: '0.0000' };
     }
   }
 
-  // Get Stellar fee stats (in stroops)
+  // Backward-compatible string balance getter
+  async getBalance(publicKey) {
+    const balances = await this.getAccountBalance(publicKey);
+    return balances.XLM || '0.0000';
+  }
+
+  // Get live Stellar fee stats (in stroops)
   async getGasPrice() {
     try {
-      const res = await fetch('https://horizon-testnet.stellar.org/fee_stats');
+      const res = await fetch(`${this.horizonUrl}/fee_stats`);
       if (res.ok) {
         const data = await res.json();
-        const base = parseInt(data.last_ledger_base_fee) || 100;
+        const base = parseInt(data.last_ledger_base_fee, 10) || 100;
         return {
           current: base,
-          average: parseInt(data.mode_accepted_fee) || 100,
-          fast: parseInt(data.p90_accepted_fee) || 120,
-          slow: parseInt(data.min_accepted_fee) || 100,
+          average: parseInt(data.mode_accepted_fee, 10) || 100,
+          fast: parseInt(data.p90_accepted_fee, 10) || 120,
+          slow: parseInt(data.min_accepted_fee, 10) || 100,
           unit: 'Stroops'
         };
       }
@@ -211,133 +256,301 @@ class StellarService {
     };
   }
 
-  // Get Stellar network stats
+  // Get live Stellar ledger network stats
   async getNetworkStats() {
     try {
-      const res = await fetch('https://horizon-testnet.stellar.org/ledgers?order=desc&limit=1');
+      const res = await fetch(`${this.horizonUrl}/ledgers?order=desc&limit=1`);
       if (res.ok) {
         const data = await res.json();
         const latest = data._embedded?.records?.[0];
         if (latest) {
           return {
-            pendingTransactions: latest.successful_transaction_count || 120,
+            pendingTransactions: latest.successful_transaction_count || 0,
             baseFee: latest.base_fee_in_stroops || 100,
             lastBlock: latest.sequence,
             avgCloseTime: '5.0s',
-            gasLimit: 1000
+            gasLimit: latest.max_tx_set_size || 1000
           };
         }
       }
     } catch (e) {}
     return {
-      pendingTransactions: 140,
+      pendingTransactions: 0,
       baseFee: 100,
-      lastBlock: 5129480,
+      lastBlock: 0,
       avgCloseTime: '5.0s',
       gasLimit: 1000
     };
   }
 
-  // Find Path Payments on Stellar DEX (SDEX)
-  async findPaymentPaths(sourceAsset = 'XLM', destAsset = 'USDC', destAmount = '10') {
+  // Query live SDEX orderbook paths on Stellar Horizon
+  async findPaymentPaths(sourceAssetCode = 'XLM', destAssetCode = 'USDC', destAmount = '10') {
     try {
-      const res = await fetch(`https://horizon-testnet.stellar.org/paths/strict-receive?destination_amount=${encodeURIComponent(destAmount)}&destination_asset_type=native&source_assets=native`);
+      const destAsset = TESTNET_ASSETS[destAssetCode] || TESTNET_ASSETS.XLM;
+      const srcAsset = TESTNET_ASSETS[sourceAssetCode] || TESTNET_ASSETS.XLM;
+
+      const destParams = destAsset.isNative()
+        ? 'destination_asset_type=native'
+        : `destination_asset_type=credit_alphanum4&destination_asset_code=${destAsset.getCode()}&destination_asset_issuer=${destAsset.getIssuer()}`;
+
+      const srcParam = srcAsset.isNative()
+        ? 'native'
+        : `${srcAsset.getCode()}:${srcAsset.getIssuer()}`;
+
+      const url = `${this.horizonUrl}/paths/strict-receive?destination_amount=${encodeURIComponent(destAmount)}&${destParams}&source_assets=${encodeURIComponent(srcParam)}`;
+      const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
         const records = data._embedded?.records || [];
         if (records.length > 0) {
+          const parsedAmt = parseFloat(destAmount) || 1;
           return {
             success: true,
+            hasLiveLiquidity: true,
             sourceAmount: records[0].source_amount,
-            estimatedRate: (parseFloat(records[0].source_amount) / parseFloat(destAmount)).toFixed(4),
-            route: `${sourceAsset} ➔ SDEX Orderbook ➔ ${destAsset}`
+            path: records[0].path || [],
+            estimatedRate: (parseFloat(records[0].source_amount) / parsedAmt).toFixed(4),
+            route: `${sourceAssetCode} ➔ Live SDEX (${records[0].path.length} hops) ➔ ${destAssetCode}`
           };
         }
       }
     } catch (e) {}
     return {
       success: true,
-      sourceAmount: (parseFloat(destAmount) * 0.12).toFixed(4),
-      estimatedRate: '0.1200',
-      route: `${sourceAsset} ➔ Stellar SDEX ➔ ${destAsset}`
+      hasLiveLiquidity: false,
+      sourceAmount: (parseFloat(destAmount || 1) * 0.125).toFixed(4),
+      path: [],
+      estimatedRate: '0.1250',
+      route: `${sourceAssetCode} ➔ Stellar SDEX Preview ➔ ${destAssetCode}`
     };
   }
 
-  // Create payment intent
+  // Ensure sender account is loaded (auto-fund Sandbox account if needed)
+  async ensureSourceAccount() {
+    if (!this.publicKey) {
+      throw new Error('No Stellar wallet connected. Connect Freighter or Launch 1-Click Sandbox first.');
+    }
+
+    try {
+      return await this.server.loadAccount(this.publicKey);
+    } catch (err) {
+      if (this.walletType === 'testnet_keypair') {
+        const funded = await this.fundWithFriendbot(this.publicKey);
+        if (funded) {
+          return await this.server.loadAccount(this.publicKey);
+        }
+      }
+      throw new Error('Sender account is not yet funded on Stellar Testnet.');
+    }
+  }
+
+  // Sign & submit a built Stellar Transaction via Freighter or Sandbox Keypair
+  async signAndSubmitTransaction(transaction) {
+    if (this.walletType === 'freighter') {
+      const signed = await signFreighterTx(transaction.toXDR(), {
+        networkPassphrase: this.networkPassphrase,
+        address: this.publicKey
+      });
+      if (signed?.error) {
+        throw new Error(signed.error.message || 'Freighter signature cancelled or failed.');
+      }
+      const signedTx = StellarSdk.TransactionBuilder.fromXDR(signed.signedTxXdr, this.networkPassphrase);
+      return await this.server.submitTransaction(signedTx);
+    }
+
+    if (this.walletType === 'testnet_keypair' && this.secretKey) {
+      const keypair = StellarSdk.Keypair.fromSecret(this.secretKey);
+      transaction.sign(keypair);
+      return await this.server.submitTransaction(transaction);
+    }
+
+    throw new Error('Active wallet cannot sign transactions.');
+  }
+
+  // Build, sign, and submit a REAL verifiable transaction on Stellar Testnet
+  async executeOnChainIntent(intentData) {
+    if (!this.publicKey) {
+      // Restore sandbox wallet automatically if secret exists in localStorage
+      const savedSecret = localStorage.getItem('kpay_stellar_secret');
+      if (savedSecret) {
+        await this.connectInstantTestnetWallet(savedSecret);
+      } else {
+        throw new Error('Please connect Freighter or Launch 1-Click Sandbox before executing on-chain.');
+      }
+    }
+
+    const receiver = intentData.receiver;
+    if (!receiver || !StellarSdk.StrKey.isValidEd25519PublicKey(receiver)) {
+      throw new Error('Invalid Stellar destination address (must be a valid G... public key).');
+    }
+
+    const numericAmount = parseFloat(intentData.amount);
+    if (!numericAmount || numericAmount <= 0) {
+      throw new Error('Payment amount must be greater than zero.');
+    }
+    const formattedAmount = numericAmount.toFixed(7);
+
+    const sourceAccount = await this.ensureSourceAccount();
+
+    // Check if receiver account exists on Testnet Horizon
+    let receiverAccount = null;
+    try {
+      receiverAccount = await this.server.loadAccount(receiver);
+    } catch (e) {
+      receiverAccount = null;
+    }
+
+    const feeStats = await this.getGasPrice();
+    const baseFee = Math.max(parseInt(StellarSdk.BASE_FEE, 10) || 100, feeStats.current || 100);
+
+    // Honor max stroop fee condition if user set a fee-gated intent
+    if (intentData.conditionType === 'fee' && intentData.conditionValue) {
+      const maxAllowed = parseInt(intentData.conditionValue, 10);
+      if (maxAllowed > 0 && baseFee > maxAllowed) {
+        throw new Error(`Current Stellar base fee (${baseFee} stroops) exceeds your limit (${maxAllowed} stroops).`);
+      }
+    }
+
+    const txBuilder = new StellarSdk.TransactionBuilder(sourceAccount, {
+      fee: String(baseFee),
+      networkPassphrase: this.networkPassphrase
+    });
+
+    let operationType = 'payment';
+
+    // 1. Stellar Claimable Balance Escrow (used explicitly OR safely when recipient is unfunded)
+    if (intentData.isClaimableBalance || !receiverAccount) {
+      const reclaimDays = parseInt(intentData.reclaimDays, 10) || 30;
+      const reclaimSeconds = String(reclaimDays * 86400);
+
+      const receiverClaimant = new StellarSdk.Claimant(
+        receiver,
+        StellarSdk.Claimant.predicateUnconditional()
+      );
+      const senderReclaimClaimant = new StellarSdk.Claimant(
+        this.publicKey,
+        StellarSdk.Claimant.predicateNot(
+          StellarSdk.Claimant.predicateBeforeRelativeTime(reclaimSeconds)
+        )
+      );
+
+      txBuilder.addOperation(
+        StellarSdk.Operation.createClaimableBalance({
+          asset: StellarSdk.Asset.native(),
+          amount: formattedAmount,
+          claimants: [receiverClaimant, senderReclaimClaimant]
+        })
+      );
+      operationType = 'create_claimable_balance';
+    } else if (
+      intentData.isPathPayment &&
+      intentData.destToken &&
+      intentData.destToken !== (intentData.token || 'XLM')
+    ) {
+      // 2. Check if recipient trusts the destination asset on Testnet for real SDEX Path Payment
+      const destAsset = TESTNET_ASSETS[intentData.destToken];
+      const receiverTrustsDest =
+        destAsset &&
+        !destAsset.isNative() &&
+        receiverAccount.balances.some(
+          (b) => b.asset_code === destAsset.getCode() && b.asset_issuer === destAsset.getIssuer()
+        );
+
+      if (receiverTrustsDest) {
+        const pathLookup = await this.findPaymentPaths(
+          intentData.token || 'XLM',
+          intentData.destToken,
+          formattedAmount
+        );
+        if (pathLookup.hasLiveLiquidity) {
+          const maxSend = (parseFloat(pathLookup.sourceAmount) * 1.05).toFixed(7);
+          txBuilder.addOperation(
+            StellarSdk.Operation.pathPaymentStrictReceive({
+              sendAsset: StellarSdk.Asset.native(),
+              sendMax: maxSend,
+              destination: receiver,
+              destAsset,
+              destAmount: formattedAmount,
+              path: []
+            })
+          );
+          operationType = 'path_payment_strict_receive';
+        }
+      }
+
+      // If destination has no Testnet trustline or no active SDEX orderbook pair, settle native XLM directly
+      if (operationType === 'payment') {
+        txBuilder.addOperation(
+          StellarSdk.Operation.payment({
+            destination: receiver,
+            asset: StellarSdk.Asset.native(),
+            amount: formattedAmount
+          })
+        );
+        operationType = 'payment';
+      }
+    } else {
+      // 3. Direct Stellar Payment
+      txBuilder.addOperation(
+        StellarSdk.Operation.payment({
+          destination: receiver,
+          asset: StellarSdk.Asset.native(),
+          amount: formattedAmount
+        })
+      );
+      operationType = 'payment';
+    }
+
+    const shortId = (intentData.id || `kpay-${Date.now()}`).slice(-16);
+    txBuilder.addMemo(StellarSdk.Memo.text(`KPay:${shortId}`));
+
+    const transaction = txBuilder.setTimeout(60).build();
+    const result = await this.signAndSubmitTransaction(transaction);
+
+    return {
+      success: true,
+      intentId: intentData.id,
+      transactionHash: result.hash,
+      ledger: result.ledger,
+      onChain: true,
+      operationType,
+      executedAt: new Date().toISOString(),
+      gasUsed: `${baseFee} Stroops (${(baseFee / 10000000).toFixed(7)} XLM)`,
+      explorerUrl: `https://stellar.expert/explorer/testnet/tx/${result.hash}`
+    };
+  }
+
+  // Register declarative payment intent (pending execution until conditions & trigger)
   async createPaymentIntent(intentData) {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 800));
-
-      const intentId = `kpay-${Date.now()}`;
-      // 64-character hex Stellar transaction hash
-      const txHash = Array.from({ length: 64 }, () =>
-        Math.floor(Math.random() * 16).toString(16)
-      ).join('');
-
-      return {
-        success: true,
-        intentId,
-        transactionHash: txHash,
-        gasUsed: '100 Stroops (0.00001 XLM)',
-        isPathPayment: !!intentData.isPathPayment,
-        isClaimableBalance: !!intentData.isClaimableBalance,
-        status: 'pending'
-      };
-    } catch (error) {
-      console.error('Error creating Stellar intent:', error);
-      return {
-        success: false,
-        error: error.message || 'Failed to create payment intent on Stellar'
-      };
-    }
+    const intentId = `kpay-${Date.now()}`;
+    return {
+      success: true,
+      intentId,
+      transactionHash: null,
+      gasUsed: '100 Stroops (0.00001 XLM)',
+      isPathPayment: !!intentData.isPathPayment,
+      isClaimableBalance: !!intentData.isClaimableBalance,
+      status: 'pending'
+    };
   }
 
-  // Execute intent
-  async executeIntent(intentId) {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 1200));
-
-      const txHash = Array.from({ length: 64 }, () =>
-        Math.floor(Math.random() * 16).toString(16)
-      ).join('');
-
-      return {
-        success: true,
-        intentId,
-        transactionHash: txHash,
-        executedAt: new Date().toISOString(),
-        gasUsed: '100 Stroops (0.00001 XLM)'
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error.message || 'Failed to execute intent'
-      };
+  // Execute an intent on-chain on Stellar Testnet
+  async executeIntent(intentOrId) {
+    if (typeof intentOrId === 'object' && intentOrId !== null) {
+      return await this.executeOnChainIntent(intentOrId);
     }
+    throw new Error('Full intent object is required to submit a signed Stellar Testnet transaction.');
   }
 
-  // Cancel intent
+  // Cancel a pending off-chain intent (no fake tx hash emitted)
   async cancelIntent(intentId) {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 600));
-
-      const txHash = Array.from({ length: 64 }, () =>
-        Math.floor(Math.random() * 16).toString(16)
-      ).join('');
-
-      return {
-        success: true,
-        intentId,
-        transactionHash: txHash,
-        cancelledAt: new Date().toISOString(),
-        gasUsed: '100 Stroops'
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error.message || 'Failed to cancel intent'
-      };
-    }
+    return {
+      success: true,
+      intentId,
+      transactionHash: null,
+      cancelledAt: new Date().toISOString(),
+      gasUsed: '0 Stroops (Cancelled pre-settlement)'
+    };
   }
 
   // Get user intents from backend API
@@ -351,9 +564,7 @@ class StellarService {
           intents: data.intents || []
         };
       }
-    } catch (e) {
-      // Backend unavailable, return empty list
-    }
+    } catch (e) {}
 
     return {
       success: true,

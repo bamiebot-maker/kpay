@@ -12,14 +12,25 @@ class IntentController {
     
     createIntent = async (req, res) => {
         try {
-            const { sender, receiver, amount, token = 'XLM', conditionType, conditionValue } = req.body;
+            const {
+                sender,
+                receiver,
+                amount,
+                token = 'XLM',
+                destToken,
+                isPathPayment = false,
+                isClaimableBalance = false,
+                reclaimDays = '30',
+                conditionType,
+                conditionValue
+            } = req.body;
             
             // Validate input
             if (!receiver || !amount || conditionType === undefined) {
                 return res.status(400).json({ error: 'Missing required fields: receiver, amount, conditionType' });
             }
             
-            // Generate Stellar pseudo-deterministic intent ID
+            // Generate Stellar intent ID
             const intentId = `kpay-${Date.now()}`;
             
             const intentData = {
@@ -28,9 +39,14 @@ class IntentController {
                 receiver,
                 amount: amount.toString(),
                 token: token.toUpperCase(),
+                destToken: (destToken || token).toUpperCase(),
+                isPathPayment: !!isPathPayment,
+                isClaimableBalance: !!isClaimableBalance,
+                reclaimDays: reclaimDays.toString(),
                 conditionType,
                 conditionValue,
                 status: 'pending',
+                onChain: false,
                 createdAt: new Date().toISOString(),
                 transactionHash: null,
                 swarmAnalysis: null
@@ -60,6 +76,13 @@ class IntentController {
     executeIntent = async (req, res) => {
         try {
             const { id } = req.params;
+            const {
+                transactionHash: clientTxHash,
+                ledger: clientLedger,
+                onChain: clientOnChain,
+                operationType
+            } = req.body || {};
+
             const intent = this.storage.getIntent(id);
             
             if (!intent) {
@@ -72,29 +95,45 @@ class IntentController {
             
             // Final swarm check on Stellar network
             const finalAnalysis = await this.swarmEngine.analyzeConditions(intent);
-            
-            // Simulate 32-byte Stellar transaction hash (64 hex characters)
-            const txHash = Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join('');
+
+            const hasValidClientHash =
+                typeof clientTxHash === 'string' && /^[a-f0-9]{64}$/i.test(clientTxHash);
+
+            // Use verified client-submitted Stellar Testnet hash when available;
+            // only fall back to simulated dev hash for non-custodial API test runs
+            const txHash = hasValidClientHash
+                ? clientTxHash
+                : Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join('');
+
+            const isOnChain = hasValidClientHash && clientOnChain !== false;
             
             // Update intent persistently
             const updated = this.storage.updateIntent(id, {
                 status: 'executed',
                 executedAt: new Date().toISOString(),
                 transactionHash: txHash,
-                feeStroops: '100',
+                ledger: clientLedger || null,
+                onChain: isOnChain,
+                simulationMode: !isOnChain,
+                operationType: operationType || (intent.isClaimableBalance ? 'create_claimable_balance' : 'payment'),
+                feeStroops: String(finalAnalysis?.stellarMetrics?.baseFeeStroops || 100),
                 finalAnalysis: finalAnalysis
             });
             
-            console.log(`✅ Intent ${id} executed on Stellar Testnet (Tx: ${txHash.slice(0, 10)}...)`);
+            console.log(`✅ Intent ${id} recorded (${isOnChain ? 'On-Chain Stellar Testnet' : 'Simulated API Test'}, Tx: ${txHash.slice(0, 10)}...)`);
             
             res.json({
                 success: true,
                 intentId: id,
                 intent: updated,
                 transactionHash: txHash,
-                explorerUrl: `https://stellar.expert/explorer/testnet/tx/${txHash}`,
+                ledger: clientLedger || null,
+                onChain: isOnChain,
+                explorerUrl: isOnChain ? `https://stellar.expert/explorer/testnet/tx/${txHash}` : null,
                 analysis: finalAnalysis,
-                message: 'Payment intent executed on Stellar network!'
+                message: isOnChain
+                    ? 'Payment intent confirmed on Stellar Testnet!'
+                    : 'Payment intent executed in backend API simulation mode.'
             });
             
         } catch (error) {
