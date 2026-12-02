@@ -49,7 +49,7 @@ const initialState = {
   },
   isConnected: false,
   isContractInitialized: true,
-  contractAddress: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
+  contractAddress: 'CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC',
   loading: {
     userIntents: false,
     networkStats: false,

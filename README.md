@@ -111,9 +111,10 @@ Navigate to `http://localhost:5173`:
 - **Technical Architecture & Ecosystem Positioning:** See [`docs/technical-architecture.md`](docs/technical-architecture.md) for the full SCF-aligned system diagram, On-Chain vs. Off-Chain state breakdown, security threat model, and ecosystem differentiation.
 - **Intent Flow Guide:** See [`docs/flow-outline.md`](docs/flow-outline.md) for the step-by-step intent lifecycle.
 - **Soroban Smart Contract (`contracts/soroban_kpay/`):**
+  - **Live Testnet Contract ID:** [`CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC`](https://stellar.expert/explorer/testnet/contract/CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC) ([Deployment Manifest](contracts/soroban_kpay/deployed.testnet.json))
   - **`src/lib.rs`**: Soroban Protocol 21 Rust contract with SAC token escrow (`token::Client`), Protocol 21 state archival TTL extension (`extend_ttl`), `create_intent`, `execute_intent`, `cancel_intent`, and `#[cfg(test)]` unit tests using `Address::require_auth()`.
   - **`Cargo.toml`**: Soroban SDK `21.0.0` configuration.
-  - **`README.md`**: Build and deployment instructions with `stellar` / `soroban` CLI.
+  - **`README.md`**: Build and deployment instructions (or run `node scripts/deploy-soroban.mjs`).
 
 ---
 

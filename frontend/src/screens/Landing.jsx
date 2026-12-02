@@ -513,7 +513,8 @@ const Landing = ({ onConnect }) => {
             <div className="mb-3 sm:mb-0">
               <span className="font-bold text-white">KPay</span> &bull; Stellar & Soroban Intent Network &bull; Stellar Community Fund
             </div>
-            <div className="flex justify-center space-x-5 font-mono text-[11px]">
+            <div className="flex flex-wrap justify-center gap-4 sm:gap-5 font-mono text-[11px]">
+              <a href="https://stellar.expert/explorer/testnet/contract/CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC" target="_blank" rel="noopener noreferrer" className="text-[#B9F046] hover:underline transition-colors">Contract: CDNA7D...HFDC</a>
               <a href="https://stellar.org" target="_blank" rel="noopener noreferrer" className="hover:text-[#B9F046] transition-colors">Stellar.org</a>
               <a href="https://soroban.stellar.org" target="_blank" rel="noopener noreferrer" className="hover:text-[#B9F046] transition-colors">Soroban Docs</a>
               <a href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener noreferrer" className="hover:text-[#B9F046] transition-colors">Stellar.Expert</a>

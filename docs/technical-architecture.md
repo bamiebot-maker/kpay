@@ -67,8 +67,12 @@ KPay relies directly on Stellar-native primitives that cannot be replicated iden
   - `create_intent` calls `sender.require_auth()` before transferring tokens via `token::Client`.
   - `execute_intent` enforces `executor.require_auth()`, validates ledger timestamp bounds for `ConditionType::Time`, restricts `ConditionType::StellarFee` attestation to `sender` or `ADMIN`, and restricts `ConditionType::Manual` strictly to `sender`.
   - `cancel_intent` enforces `sender.require_auth()` and `intent.sender == sender` before refunding escrowed tokens.
+- **Deployed Soroban Contract (Stellar Testnet):**
+  - **Contract ID:** [`CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC`](https://stellar.expert/explorer/testnet/contract/CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC)
+  - **WASM SHA-256:** `d01fc9828a8ecae1c6638edf133af8267a5f8b73b6cb8bea40e5882f2774441f` (5,847 bytes)
+  - **Deploy Metadata:** [`contracts/soroban_kpay/deployed.testnet.json`](../contracts/soroban_kpay/deployed.testnet.json)
 - **Known Limitations / Roadmap:**
-  - **Contract Compilation & Deployment:** `contracts/soroban_kpay/src/lib.rs` includes SAC escrow, Protocol 21 `extend_ttl`, and unit tests (`cargo test`), while Testnet UI transactions currently execute direct Horizon operations (`payment`, `createClaimableBalance`, `pathPaymentStrictReceive`) until the compiled WASM contract is deployed with `stellar contract deploy` and wired via `invokeContractFunction`.
+  - **UI-to-Soroban Routing:** While `KPayContract` is deployed and initialized on Testnet (see Contract ID above), the client currently submits direct Horizon operations (`payment`, `createClaimableBalance`, `pathPaymentStrictReceive`) for zero-friction XLM settlements and will add a toggle for `invokeContractFunction` SAC token escrow invocations against `CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC`.
   - **Automation Keeper:** Autonomous scheduling currently executes when the Swarm Engine + client session are active; a dedicated hosted keeper worker is planned for unattended background execution.
 
 ---

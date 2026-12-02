@@ -95,8 +95,8 @@ const Profile = () => {
           </div>
         </div>
 
-        {/* Explorer Link */}
-        <div className="pt-1">
+        {/* Explorer Links */}
+        <div className="pt-1 space-y-2.5">
           <a
             href={`https://stellar.expert/explorer/testnet/account/${user.address}`}
             target="_blank"
@@ -105,6 +105,15 @@ const Profile = () => {
           >
             <span>View Account on Stellar.Expert</span>
             <ExternalLink className="w-3.5 h-3.5 text-[#B9F046]" />
+          </a>
+          <a
+            href={`https://stellar.expert/explorer/testnet/contract/${state.contractAddress}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-3 rounded-2xl bg-[#101412] border border-white/[0.06] hover:border-[#B9F046]/40 text-[#8E9893] hover:text-white font-mono text-[11px] transition-all flex items-center justify-center space-x-2"
+          >
+            <span>Soroban Contract: {state.contractAddress.slice(0, 8)}...{state.contractAddress.slice(-6)}</span>
+            <ExternalLink className="w-3 h-3 text-[#B9F046]" />
           </a>
         </div>
       </div>

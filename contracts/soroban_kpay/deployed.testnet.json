@@ -1,0 +1,14 @@
+{
+  "network": "Stellar Testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "contractId": "CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC",
+  "wasmHash": "d01fc9828a8ecae1c6638edf133af8267a5f8b73b6cb8bea40e5882f2774441f",
+  "wasmBytes": 5847,
+  "adminAddress": "GA555WXKQFISANLLBINFVGN6VLTL25TKICQMJI2Z3DFF2ZHBDD7Z3UEJ",
+  "uploadTxHash": "edd252ab2789e97b78f6ee5138096962f1268d98eb95bf56b121a4f488dab79c",
+  "deployTxHash": "1919f4df9f58227d3e358424c8febc2f6e55ba52b225a1ba2fb8539b3e448a7c",
+  "initTxHash": "66f8370e670abf29c03316b31d25c16f9551301272641596906b90013de16ccf",
+  "verifiedIntentCount": 0,
+  "explorerUrl": "https://stellar.expert/explorer/testnet/contract/CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC",
+  "deployedAt": "2026-12-02T00:01:58.319Z"
+}
