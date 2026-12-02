@@ -29,13 +29,20 @@ class FirebaseService {
     this.db = db;
   }
 
-  // Subscribe to real-time intent updates across all devices
-  subscribeToIntents(callback) {
+  // Subscribe to real-time intent updates scoped strictly to the connected wallet address
+  subscribeToIntents(address, callback) {
+    if (!address) {
+      callback([]);
+      return () => {};
+    }
     try {
       const q = query(collection(this.db, 'intents'), orderBy('createdAt', 'desc'));
       return onSnapshot(q, (snapshot) => {
-        const intents = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-        callback(intents);
+        const allIntents = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        const scoped = allIntents.filter(
+          (i) => i.sender === address || i.receiver === address
+        );
+        callback(scoped);
       }, (error) => {
         console.warn('Firestore subscription fallback:', error.message);
       });

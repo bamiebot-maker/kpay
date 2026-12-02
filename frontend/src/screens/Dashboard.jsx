@@ -275,13 +275,19 @@ const Dashboard = ({ onConnect }) => {
       <div className="block lg:hidden space-y-5">
         {/* Total Balance Hero Header */}
         <div className="text-center pt-2 pb-1 space-y-1">
-          <span className="text-xs text-[#8E9893] font-medium tracking-wide">Total balance</span>
+          <div className="flex items-center justify-center space-x-1.5">
+            <span className="text-xs text-[#8E9893] font-medium tracking-wide">Stellar Balance</span>
+            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/25">
+              TESTNET
+            </span>
+          </div>
           <div className="text-4xl font-black text-white font-mono tracking-tight">
-            {totalPortfolioUsd}{' '}
-            {xlmUsdNumeric !== null && <span className="text-xs font-normal text-[#8E9893]">USD</span>}
+            {rawXlm.toLocaleString()} <span className="text-sm font-bold text-[#B9F046]">XLM</span>
           </div>
           <div className="flex items-center justify-center space-x-1.5 text-xs">
-            <span className="text-[#8E9893] font-mono">{rawXlm.toLocaleString()} XLM</span>
+            <span className="text-[#8E9893] font-mono">
+              {xlmUsdNumeric !== null ? `≈ ${totalPortfolioUsd} est. market eq. ($0 real value)` : 'Testnet Play Funds'}
+            </span>
             {xlmChange && (
               <span className={`font-bold ${xlmIsPositive ? 'text-[#B9F046]' : 'text-red-400'}`}>
                 &bull; {xlmChange}
@@ -677,17 +683,24 @@ const Dashboard = ({ onConnect }) => {
             <div className="grid grid-cols-12 gap-4 items-center">
               {/* Left stats */}
               <div className="col-span-6 space-y-2">
-                <span className="text-xs text-[#8E9893] block">Current balance (Stellar Portfolio)</span>
-                <div className="text-4xl font-extrabold text-white tracking-tight font-mono">
-                  {totalPortfolioUsd}
+                <div className="flex items-center space-x-2">
+                  <span className="text-xs text-[#8E9893]">Stellar Balance</span>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/25">
+                    TESTNET (FRIENDLY FAUCET)
+                  </span>
                 </div>
-                <div className="flex items-center space-x-2 text-xs">
+                <div className="text-4xl font-extrabold text-white tracking-tight font-mono">
+                  {rawXlm.toLocaleString()} <span className="text-lg font-bold text-[#B9F046]">XLM</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   {xlmChange && (
                     <span className={`px-2 py-0.5 rounded-full font-bold font-mono ${xlmIsPositive ? 'bg-[#B9F046]/15 text-[#B9F046]' : 'bg-red-500/15 text-red-400'}`}>
                       {xlmIsPositive ? '▲' : '▼'} {xlmChange} (24h)
                     </span>
                   )}
-                  <span className="text-[#8E9893] font-mono">{rawXlm.toLocaleString()} XLM</span>
+                  <span className="text-[#8E9893] font-mono">
+                    {xlmUsdNumeric !== null ? `Est. Eq: ${totalPortfolioUsd} ($0 real USD on Testnet)` : 'Testnet Balance'}
+                  </span>
                 </div>
               </div>
 

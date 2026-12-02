@@ -48,22 +48,12 @@ function AppShell({ onDisconnect, onConnect }) {
 
 function AppRoutes() {
   const { state, connectWallet, disconnectWallet } = useContext(AppContext);
-  const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
+  // Clear any legacy auto-connect flags on startup so user always links explicitly
   useEffect(() => {
-    const restoreSession = async () => {
-      const savedType = localStorage.getItem('kpay_wallet_type');
-      // Only restore if user explicitly chose a wallet type previously
-      if (savedType === 'freighter' || savedType === 'sandbox' || savedType === 'linked') {
-        await connectWallet(savedType);
-      }
-      setIsLoading(false);
-    };
-
-    restoreSession();
-    // Run strictly once on initial mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    localStorage.removeItem('kpay-connected');
+    localStorage.removeItem('kpay_wallet_type');
   }, []);
 
   const handleConnect = async (preferType, customAddress = null) => {
@@ -78,18 +68,6 @@ function AppRoutes() {
     disconnectWallet();
     navigate('/');
   };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-[#090C0B] flex items-center justify-center p-4">
-        <div className="text-center">
-          <div className="w-14 h-14 border-3 border-[#B9F046] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <h2 className="text-2xl font-black text-white tracking-tight">KPay</h2>
-          <p className="text-[#8E9893] text-xs mt-1 font-mono">Syncing Stellar & Soroban...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <Routes>

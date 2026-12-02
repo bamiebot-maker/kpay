@@ -141,11 +141,14 @@ function appReducer(state, action) {
     case 'DISCONNECT_WALLET':
       return {
         ...initialState,
-        recentIntents: state.recentIntents,
+        networkStats: state.networkStats,
+        marketData: state.marketData,
+        recentIntents: [],
         isConnected: false,
         user: {
           address: null,
           balance: '0 XLM',
+          balances: { XLM: '0.0000', USDC: '0.0000', EURC: '0.0000' },
           network: 'Stellar Testnet',
           walletType: null,
           secretKey: null
@@ -214,11 +217,15 @@ export function AppProvider({ children }) {
     }
   }, [state.user.address]);
 
-  // Load real user intents and analytics from backend
+  // Load real user intents and analytics from backend (only when connected)
   const loadUserIntents = useCallback(async (address = state.user.address) => {
+    if (!address) {
+      dispatch({ type: 'SET_INTENTS', payload: [] });
+      return;
+    }
     try {
       const [intentsRes, analyticsRes] = await Promise.all([
-        fetch(`/api/intents/user/${address || ''}`),
+        fetch(`/api/intents/user/${address}`),
         fetch('/api/intents/analytics/overview')
       ]);
 
@@ -462,13 +469,29 @@ export function AppProvider({ children }) {
     return `https://stellar.expert/explorer/testnet/${type}/${hash}`;
   };
 
-  // Auto-connect and polling on start + real-time Firestore sync
+  // Network telemetry polling
   useEffect(() => {
     loadNetworkStats();
-    loadUserIntents();
+    const interval = setInterval(() => {
+      loadNetworkStats();
+    }, 15000);
 
-    // Subscribe to real-time Firestore updates across all clients
-    const unsubFirestore = firebaseService.subscribeToIntents((realtimeIntents) => {
+    return () => clearInterval(interval);
+  }, [loadNetworkStats]);
+
+  // Wallet-scoped Firestore subscription & Horizon balance polling
+  useEffect(() => {
+    if (!state.isConnected || !state.user.address) {
+      dispatch({ type: 'SET_INTENTS', payload: [] });
+      dispatch({
+        type: 'SET_ANALYTICS',
+        payload: { totalIntents: 0, executedIntents: 0, cancelledIntents: 0, totalVolume: 0, averageConfidence: 0 }
+      });
+      return;
+    }
+
+    loadUserIntents(state.user.address);
+    const unsubFirestore = firebaseService.subscribeToIntents(state.user.address, (realtimeIntents) => {
       if (Array.isArray(realtimeIntents)) {
         dispatch({ type: 'SET_INTENTS', payload: realtimeIntents });
         const executed = realtimeIntents.filter(i => i.status === 'executed').length;
@@ -491,25 +514,16 @@ export function AppProvider({ children }) {
       }
     });
 
-    const interval = setInterval(() => {
-      loadNetworkStats();
-      loadUserIntents();
+    const balanceInterval = setInterval(() => {
+      refreshAccountBalance(state.user.address);
+      loadUserIntents(state.user.address);
     }, 15000);
 
     return () => {
       if (unsubFirestore) unsubFirestore();
-      clearInterval(interval);
+      clearInterval(balanceInterval);
     };
-  }, [loadNetworkStats, loadUserIntents]);
-
-  // Refresh connected account balance periodically without tearing down Firestore listener
-  useEffect(() => {
-    if (!state.isConnected || !state.user.address) return;
-    const balanceInterval = setInterval(() => {
-      refreshAccountBalance(state.user.address);
-    }, 15000);
-    return () => clearInterval(balanceInterval);
-  }, [state.isConnected, state.user.address, refreshAccountBalance]);
+  }, [state.isConnected, state.user.address, refreshAccountBalance, loadUserIntents]);
 
   const value = {
     state,
