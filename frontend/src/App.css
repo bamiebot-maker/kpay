@@ -18,7 +18,7 @@ html, body {
   background-color: #090C0B;
   color: #FFFFFF;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100vw;
   margin: 0;
   padding: 0;

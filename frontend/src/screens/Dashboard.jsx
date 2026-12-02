@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
 
-const Dashboard = () => {
+const Dashboard = ({ onConnect }) => {
   const { state, fundWithFriendbot, createIntent, executeIntent } = useContext(AppContext);
   const { analytics, recentIntents, networkStats, user, marketData } = state;
 
@@ -32,23 +32,35 @@ const Dashboard = () => {
   const [executingId, setExecutingId] = useState(null);
   const [activeTab, setActiveTab] = useState('assets'); // 'assets' | 'intents'
   const [timeframe, setTimeframe] = useState('1d'); // '1h' | '1d' | '1w' | '1m' | 'all'
+  const [linkAddress, setLinkAddress] = useState('');
+  const [connectError, setConnectError] = useState('');
 
-  // Desktop right-panel Quick Swap / Intent form state
+  // Desktop right-panel Quick Swap / Intent form state (no prefilled demo values)
   const [swapForm, setSwapForm] = useState({
     fromAsset: 'XLM',
     toAsset: 'USDC',
-    amount: '100',
-    receiver: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34KPA2Y6',
+    amount: '',
+    receiver: '',
     conditionType: 'fee',
-    conditionValue: '120'
+    conditionValue: ''
   });
   const [isSubmittingSwap, setIsSubmittingSwap] = useState(false);
 
-  // Paxful Mobile Convert Modal State (Image 2 Keypad Screen)
+  // Paxful Mobile Convert Modal State
   const [showConvertModal, setShowConvertModal] = useState(false);
-  const [keypadAmount, setKeypadAmount] = useState('100');
+  const [keypadAmount, setKeypadAmount] = useState('0');
   const [convertFrom, setConvertFrom] = useState('XLM');
   const [convertTo, setConvertTo] = useState('USDC');
+
+  const handleConnectAction = async (type, addr = null) => {
+    setConnectError('');
+    if (onConnect) {
+      const res = await onConnect(type, addr);
+      if (res && !res.success) {
+        setConnectError(res.error || 'Wallet connection failed.');
+      }
+    }
+  };
 
   const handleKeypadPress = (val) => {
     if (val === 'back') {
@@ -61,20 +73,32 @@ const Dashboard = () => {
   };
 
   const handleKeypadConvertSubmit = async () => {
+    const amt = parseFloat(keypadAmount);
+    if (!amt || amt <= 0) {
+      alert('Enter an amount greater than 0.');
+      return;
+    }
+    if (!user.address) {
+      alert('Please connect Freighter, link a Stellar address, or launch Sandbox first.');
+      return;
+    }
     setIsSubmittingSwap(true);
     try {
       const res = await createIntent({
-        receiver: user.address || 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34KPA2Y6',
+        receiver: user.address,
         amount: keypadAmount,
         token: convertFrom,
         destToken: convertTo,
         isPathPayment: true,
-        conditionType: 'fee',
-        conditionValue: '120'
+        conditionType: 'manual',
+        conditionValue: ''
       });
       if (res && res.success) {
-        alert(`🎉 Converted ${keypadAmount} ${convertFrom} to ${convertTo} via Stellar SDEX!`);
+        alert(`🎉 Created SDEX convert intent for ${keypadAmount} ${convertFrom} ➔ ${convertTo}!`);
+        setKeypadAmount('0');
         setShowConvertModal(false);
+      } else {
+        alert(res?.error || 'Failed to create conversion intent.');
       }
     } finally {
       setIsSubmittingSwap(false);
@@ -117,10 +141,18 @@ const Dashboard = () => {
 
   const handleQuickSwapSubmit = async (e) => {
     e.preventDefault();
+    if (!swapForm.receiver || !swapForm.receiver.startsWith('G')) {
+      alert('Please enter a valid recipient Stellar address starting with "G".');
+      return;
+    }
+    if (!swapForm.amount || parseFloat(swapForm.amount) <= 0) {
+      alert('Please enter an amount greater than 0.');
+      return;
+    }
     setIsSubmittingSwap(true);
     try {
       const res = await createIntent({
-        receiver: swapForm.receiver,
+        receiver: swapForm.receiver.trim(),
         amount: swapForm.amount,
         token: swapForm.fromAsset,
         destToken: swapForm.toAsset,
@@ -130,6 +162,9 @@ const Dashboard = () => {
       });
       if (res && res.success) {
         alert(`🎉 Intent created: Send ${swapForm.amount} ${swapForm.fromAsset} ➔ Recipient receives ${swapForm.toAsset}`);
+        setSwapForm((prev) => ({ ...prev, amount: '', receiver: '' }));
+      } else {
+        alert(res?.error || 'Failed to register intent.');
       }
     } finally {
       setIsSubmittingSwap(false);
@@ -184,7 +219,56 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full space-y-5">
+      {/* Unlinked Wallet Prompt Banner (only shown when no account is linked) */}
+      {!state.isConnected && (
+        <div className="p-4 sm:p-5 rounded-3xl bg-[#141916] border border-[#B9F046]/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="text-xs font-mono font-bold text-[#B9F046] uppercase mb-0.5">
+              No Stellar Account Linked
+            </div>
+            <p className="text-xs sm:text-sm text-[#8E9893]">
+              Connect Freighter, link any Stellar public key (`G...`), or create a Testnet Sandbox keypair to fund & settle intents.
+            </p>
+            {connectError && (
+              <p className="text-xs text-red-400 mt-1.5 font-medium">{connectError}</p>
+            )}
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={linkAddress}
+                onChange={(e) => setLinkAddress(e.target.value)}
+                placeholder="Paste Stellar G... address"
+                className="px-3 py-2 rounded-xl bg-[#101412] border border-white/[0.08] text-xs font-mono text-white outline-none focus:border-[#B9F046] w-full sm:w-48"
+              />
+              <button
+                type="button"
+                onClick={() => handleConnectAction('linked', linkAddress)}
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold whitespace-nowrap"
+              >
+                Link
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleConnectAction('freighter')}
+              className="px-4 py-2 rounded-xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] text-xs font-extrabold whitespace-nowrap"
+            >
+              Connect Freighter
+            </button>
+            <button
+              type="button"
+              onClick={() => handleConnectAction('instant')}
+              className="px-3.5 py-2 rounded-xl bg-[#101412] border border-white/[0.08] hover:border-[#B9F046]/40 text-white text-xs font-semibold whitespace-nowrap"
+            >
+              Testnet Sandbox
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ========================================================================= */}
       {/* 📱 MOBILE VIEW: MODELED DIRECTLY ON PAXFUL (IMAGE 2)                      */}
       {/* ========================================================================= */}
@@ -789,7 +873,7 @@ const Dashboard = () => {
                 <span>Available: {rawXlm.toLocaleString()}</span>
                 <button
                   type="button"
-                  onClick={() => setSwapForm({ ...swapForm, amount: user.balance ? parseFloat(user.balance).toString() : '100' })}
+                  onClick={() => setSwapForm({ ...swapForm, amount: rawXlm > 0 ? rawXlm.toString() : '' })}
                   className="text-[#B9F046] font-bold hover:underline"
                 >
                   MAX
@@ -840,11 +924,16 @@ const Dashboard = () => {
 
             {/* TO CARD */}
             <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#8E9893] font-semibold">TO:</span>
-                <span className="font-mono text-[11px] text-[#8E9893] bg-black/30 px-2 py-0.5 rounded-full">
-                  {formatShortAddress(swapForm.receiver)}
-                </span>
+              <div className="space-y-1.5">
+                <span className="text-xs text-[#8E9893] font-semibold block">TO (Recipient G...):</span>
+                <input
+                  type="text"
+                  value={swapForm.receiver}
+                  onChange={(e) => setSwapForm({ ...swapForm, receiver: e.target.value.trim() })}
+                  placeholder="Enter recipient Stellar G... address"
+                  className="w-full px-3 py-2 rounded-xl bg-[#161C18] border border-white/[0.06] text-xs font-mono text-white outline-none focus:border-[#B9F046]"
+                  required
+                />
               </div>
 
               <div className="flex items-center justify-between text-[11px] text-[#8E9893]">

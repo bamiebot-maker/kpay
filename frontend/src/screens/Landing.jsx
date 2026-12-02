@@ -24,6 +24,9 @@ import stellarService from '../services/stellarService';
 const Landing = ({ onConnect }) => {
   const [isConnecting, setIsConnecting] = useState(false);
   const [hasFreighter, setHasFreighter] = useState(false);
+  const [connectError, setConnectError] = useState('');
+  const [showLinkInput, setShowLinkInput] = useState(false);
+  const [customAddress, setCustomAddress] = useState('');
   const [simPreset, setSimPreset] = useState('fee'); // 'fee' | 'sdex' | 'escrow'
 
   useEffect(() => {
@@ -36,12 +39,34 @@ const Landing = ({ onConnect }) => {
 
   const handleConnectFreighter = async () => {
     setIsConnecting(true);
+    setConnectError('');
     try {
       if (onConnect) {
-        await onConnect('freighter');
+        const res = await onConnect('freighter');
+        if (res && !res.success) {
+          setConnectError(res.error || 'Freighter wallet not detected. Install Freighter or link your Stellar address below.');
+        }
       }
     } catch (e) {
-      console.error(e);
+      setConnectError(e.message || 'Failed to connect Freighter.');
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const handleConnectLinkedAddress = async (e) => {
+    e.preventDefault();
+    setIsConnecting(true);
+    setConnectError('');
+    try {
+      if (onConnect) {
+        const res = await onConnect('linked', customAddress);
+        if (res && !res.success) {
+          setConnectError(res.error || 'Invalid Stellar G... public key.');
+        }
+      }
+    } catch (err) {
+      setConnectError(err.message || 'Failed to link account.');
     } finally {
       setIsConnecting(false);
     }
@@ -49,12 +74,16 @@ const Landing = ({ onConnect }) => {
 
   const handleConnectInstantSandbox = async () => {
     setIsConnecting(true);
+    setConnectError('');
     try {
       if (onConnect) {
-        await onConnect('instant');
+        const res = await onConnect('instant');
+        if (res && !res.success) {
+          setConnectError(res.error || 'Failed to launch Testnet Sandbox.');
+        }
       }
     } catch (e) {
-      console.error(e);
+      setConnectError(e.message || 'Failed to launch sandbox.');
     } finally {
       setIsConnecting(false);
     }
@@ -256,8 +285,48 @@ const Landing = ({ onConnect }) => {
               className="w-full sm:w-auto h-12 px-5 rounded-xl font-semibold text-sm text-white bg-[#141916] hover:bg-[#1A211D] border border-white/[0.08] hover:border-[#B9F046]/40 transition-all flex items-center justify-center space-x-2 whitespace-nowrap active:scale-[0.98]"
             >
               <Coins className="w-4 h-4 text-[#B9F046]" />
-              <span>Connect Freighter</span>
+              <span>{hasFreighter ? 'Connect Freighter' : 'Connect Freighter'}</span>
             </button>
+          </div>
+
+          {/* Link Own Stellar Account Option + Connection Error Feedback */}
+          <div className="mb-8 space-y-3">
+            {connectError && (
+              <div className="max-w-lg mx-auto px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+                {connectError}
+              </div>
+            )}
+
+            {!showLinkInput ? (
+              <button
+                type="button"
+                onClick={() => setShowLinkInput(true)}
+                className="text-xs text-[#8E9893] hover:text-[#B9F046] underline underline-offset-4 transition-colors font-mono"
+              >
+                Or link your existing Stellar address (G...)
+              </button>
+            ) : (
+              <form
+                onSubmit={handleConnectLinkedAddress}
+                className="max-w-lg mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-2xl bg-[#141916] border border-white/[0.08]"
+              >
+                <input
+                  type="text"
+                  value={customAddress}
+                  onChange={(e) => setCustomAddress(e.target.value)}
+                  placeholder="Enter your Stellar public key (G...)"
+                  className="flex-1 px-3 py-2 bg-[#101412] rounded-xl text-xs font-mono text-white outline-none border border-white/[0.05] focus:border-[#B9F046]"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={isConnecting}
+                  className="px-4 py-2 rounded-xl bg-[#B9F046] text-[#090C0B] font-extrabold text-xs whitespace-nowrap"
+                >
+                  Link Account
+                </button>
+              </form>
+            )}
           </div>
 
           <p className="text-xs text-[#8E9893] mb-8 flex items-center justify-center space-x-2">

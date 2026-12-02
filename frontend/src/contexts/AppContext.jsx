@@ -241,10 +241,10 @@ export function AppProvider({ children }) {
   }, [state.user.address]);
 
   // Connect Stellar wallet
-  const connectWallet = useCallback(async (preferType = 'auto') => {
+  const connectWallet = useCallback(async (preferType = 'freighter', customAddress = null) => {
     try {
       dispatch({ type: 'SET_LOADING', payload: { wallet: true } });
-      const result = await stellarService.connectWallet(preferType);
+      const result = await stellarService.connectWallet(preferType, customAddress);
       
       if (result.success) {
         dispatch({
@@ -491,23 +491,25 @@ export function AppProvider({ children }) {
       }
     });
 
-    if (localStorage.getItem('kpay-connected') === 'true') {
-      connectWallet('auto');
-    }
-
     const interval = setInterval(() => {
       loadNetworkStats();
       loadUserIntents();
-      if (state.isConnected && state.user.address) {
-        refreshAccountBalance();
-      }
     }, 15000);
 
     return () => {
       if (unsubFirestore) unsubFirestore();
       clearInterval(interval);
     };
-  }, [loadNetworkStats, loadUserIntents, connectWallet, refreshAccountBalance, state.isConnected, state.user.address]);
+  }, [loadNetworkStats, loadUserIntents]);
+
+  // Refresh connected account balance periodically without tearing down Firestore listener
+  useEffect(() => {
+    if (!state.isConnected || !state.user.address) return;
+    const balanceInterval = setInterval(() => {
+      refreshAccountBalance(state.user.address);
+    }, 15000);
+    return () => clearInterval(balanceInterval);
+  }, [state.isConnected, state.user.address, refreshAccountBalance]);
 
   const value = {
     state,

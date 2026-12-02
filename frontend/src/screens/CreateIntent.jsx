@@ -16,15 +16,15 @@ const CreateIntent = () => {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
-    receiver: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34KPA2Y6',
-    amount: '100',
+    receiver: '',
+    amount: '',
     token: 'XLM',
     destToken: 'USDC',
     isPathPayment: false,
     isClaimableBalance: false,
     reclaimDays: '30',
-    conditionType: 'time',
-    conditionValue: new Date(Date.now() + 3600000).toISOString().slice(0, 16)
+    conditionType: 'fee',
+    conditionValue: ''
   });
 
   const [pathPreview, setPathPreview] = useState(null);
@@ -32,22 +32,16 @@ const CreateIntent = () => {
   const [swarmAnalysis, setSwarmAnalysis] = useState({
     recommended: true,
     confidence: 92,
-    reason: 'Stellar base fee is optimal (100 stroops). Time-lock valid.',
+    reason: 'Enter intent parameters to evaluate live Stellar conditions.',
     timestamp: new Date().toISOString()
   });
 
   const [isCreating, setIsCreating] = useState(false);
 
-  // Quick preset recipients for demo testing
-  const presets = [
-    { label: 'Alice (Demo)', address: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34KPA2Y6' },
-    { label: 'Bob (Demo)', address: 'GDQP2KPAY3X6G7M3L62J2VUGT6QEQYV33C356XQJCSU3L2H77L7QY7RECV' },
-    { label: 'Merchant (Demo)', address: 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGSNFHEYVXM3XOJMDS674JZ' }
-  ];
-
-  // Update path payment preview when assets change
+  // Update path payment preview when assets change and amount is entered
   useEffect(() => {
-    if (formData.isPathPayment) {
+    const parsed = parseFloat(formData.amount);
+    if (formData.isPathPayment && parsed > 0) {
       stellarService.findPaymentPaths(formData.token, formData.destToken, formData.amount)
         .then(res => setPathPreview(res));
     } else {
@@ -145,29 +139,6 @@ const CreateIntent = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="p-5 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06] space-y-5">
-        {/* Presets */}
-        <div>
-          <label className="block text-xs font-bold text-[#8E9893] mb-2 uppercase tracking-wider">
-            Quick Demo Presets
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {presets.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => handleInputChange('receiver', p.address)}
-                className={`text-xs px-3.5 py-2 rounded-xl border transition-all font-semibold ${
-                  formData.receiver === p.address
-                    ? 'bg-[#B9F046] text-[#090C0B] border-[#B9F046]'
-                    : 'bg-[#101412] text-[#8E9893] border-white/[0.06] hover:text-white hover:border-white/20'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Recipient Address */}
         <div>
           <label className="block text-xs font-bold text-[#8E9893] mb-2 uppercase tracking-wider">
@@ -176,8 +147,8 @@ const CreateIntent = () => {
           <input
             type="text"
             value={formData.receiver}
-            onChange={(e) => handleInputChange('receiver', e.target.value)}
-            placeholder="GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+            onChange={(e) => handleInputChange('receiver', e.target.value.trim())}
+            placeholder="Enter recipient G... Stellar address"
             className="w-full px-4 py-3 bg-[#101412] border border-white/[0.08] rounded-2xl text-white font-mono text-xs sm:text-sm focus:border-[#B9F046] focus:ring-1 focus:ring-[#B9F046] outline-none transition-all"
             required
           />

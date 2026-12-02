@@ -93,6 +93,8 @@ class StellarService {
 
       const balances = await this.getAccountBalance(this.publicKey);
 
+      localStorage.setItem('kpay_wallet_type', 'freighter');
+
       return {
         success: true,
         address: this.publicKey,
@@ -161,6 +163,8 @@ class StellarService {
         }
       }
 
+      localStorage.setItem('kpay_wallet_type', 'sandbox');
+
       return {
         success: true,
         address: this.publicKey,
@@ -168,13 +172,50 @@ class StellarService {
         balance: `${balance} XLM`,
         balances,
         network: 'Stellar Testnet',
-        walletType: 'Instant Stellar Sandbox'
+        walletType: 'Testnet Sandbox'
       };
     } catch (error) {
       console.error('Instant testnet wallet error:', error);
       return {
         success: false,
         error: error.message || 'Failed to generate instant testnet wallet'
+      };
+    }
+  }
+
+  // Link any existing Stellar Public Key (G...) directly (watch/read or Freighter signing)
+  async connectPublicKey(rawAddress = null) {
+    try {
+      const address = (rawAddress || localStorage.getItem('kpay_linked_address') || '').trim();
+      if (!address || !StellarSdk.StrKey.isValidEd25519PublicKey(address)) {
+        return {
+          success: false,
+          error: 'Please enter a valid 56-character Stellar Public Key starting with "G".'
+        };
+      }
+
+      this.walletType = 'linked';
+      this.publicKey = address;
+      this.secretKey = null;
+      this.network = 'TESTNET';
+      this.networkPassphrase = StellarSdk.Networks.TESTNET;
+
+      localStorage.setItem('kpay_wallet_type', 'linked');
+      localStorage.setItem('kpay_linked_address', address);
+
+      const balances = await this.getAccountBalance(address);
+      return {
+        success: true,
+        address: this.publicKey,
+        balance: `${balances.XLM || '0.0000'} XLM`,
+        balances,
+        network: 'Stellar Testnet',
+        walletType: 'Linked Account'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error.message || 'Failed to load Stellar account from Horizon.'
       };
     }
   }
@@ -190,23 +231,32 @@ class StellarService {
     }
   }
 
-  // Primary Connect Method
-  async connectWallet(preferType = 'auto') {
-    if (preferType === 'instant') {
+  // Primary Connect Method — strictly honors user selection (never silently creates a fake wallet)
+  async connectWallet(preferType = 'freighter', customAddress = null) {
+    if (preferType === 'instant' || preferType === 'sandbox') {
       return this.connectInstantTestnetWallet();
+    }
+
+    if (preferType === 'linked') {
+      return this.connectPublicKey(customAddress);
     }
 
     if (preferType === 'freighter') {
       return this.connectFreighter();
     }
 
-    const hasFreighter = await this.isFreighterAvailable();
-    if (hasFreighter) {
-      const res = await this.connectFreighter();
-      if (res.success) return res;
+    const savedType = localStorage.getItem('kpay_wallet_type');
+    if (savedType === 'freighter') {
+      return this.connectFreighter();
+    }
+    if (savedType === 'linked') {
+      return this.connectPublicKey();
+    }
+    if (savedType === 'sandbox') {
+      return this.connectInstantTestnetWallet();
     }
 
-    return this.connectInstantTestnetWallet();
+    return { success: false, error: 'No wallet selected.' };
   }
 
   // Fetch multi-asset balances from Stellar Horizon
@@ -398,15 +448,19 @@ class StellarService {
       return await this.server.submitTransaction(transaction);
     }
 
+    if (this.walletType === 'linked') {
+      throw new Error('Linked public-key accounts cannot sign transactions directly. Connect Freighter or launch Testnet Sandbox to sign and submit.');
+    }
+
     throw new Error('Active wallet cannot sign transactions.');
   }
 
   // Build, sign, and submit a REAL verifiable transaction on Stellar Testnet
   async executeOnChainIntent(intentData) {
     if (!this.publicKey) {
-      // Restore sandbox wallet automatically if secret exists in localStorage
+      const savedType = localStorage.getItem('kpay_wallet_type');
       const savedSecret = localStorage.getItem('kpay_stellar_secret');
-      if (savedSecret) {
+      if (savedType === 'sandbox' && savedSecret) {
         await this.connectInstantTestnetWallet(savedSecret);
       } else {
         throw new Error('Please connect Freighter or Launch 1-Click Sandbox before executing on-chain.');
@@ -610,6 +664,9 @@ class StellarService {
     this.walletType = null;
     this.publicKey = null;
     this.secretKey = null;
+    localStorage.removeItem('kpay_wallet_type');
+    localStorage.removeItem('kpay_linked_address');
+    localStorage.removeItem('kpay-connected');
   }
 
   isMockMode() {

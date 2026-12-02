@@ -35,7 +35,7 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="hidden lg:flex flex-col w-64 bg-[#0D110F] border-r border-white/[0.06] p-5 justify-between min-h-screen sticky top-0 flex-shrink-0 z-30">
+    <aside className="hidden lg:flex flex-col w-64 h-full overflow-y-auto bg-[#0D110F] border-r border-white/[0.06] p-5 justify-between flex-shrink-0 z-30">
       <div>
         {/* Brand Logo */}
         <Link to="/dashboard" className="flex items-center space-x-3 mb-8 px-2">
