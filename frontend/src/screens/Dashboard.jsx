@@ -23,8 +23,8 @@ import {
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
 
-const Dashboard = ({ onConnect }) => {
-  const { state, fundWithFriendbot, createIntent, executeIntent } = useContext(AppContext);
+const Dashboard = () => {
+  const { state, fundWithFriendbot, createIntent, executeIntent, openWalletModal } = useContext(AppContext);
   const { analytics, recentIntents, networkStats, user, marketData } = state;
 
   const [copied, setCopied] = useState(false);
@@ -32,8 +32,6 @@ const Dashboard = ({ onConnect }) => {
   const [executingId, setExecutingId] = useState(null);
   const [activeTab, setActiveTab] = useState('assets'); // 'assets' | 'intents'
   const [timeframe, setTimeframe] = useState('1d'); // '1h' | '1d' | '1w' | '1m' | 'all'
-  const [linkAddress, setLinkAddress] = useState('');
-  const [connectError, setConnectError] = useState('');
 
   // Desktop right-panel Quick Swap / Intent form state (no prefilled demo values)
   const [swapForm, setSwapForm] = useState({
@@ -51,16 +49,6 @@ const Dashboard = ({ onConnect }) => {
   const [keypadAmount, setKeypadAmount] = useState('0');
   const [convertFrom, setConvertFrom] = useState('XLM');
   const [convertTo, setConvertTo] = useState('USDC');
-
-  const handleConnectAction = async (type, addr = null) => {
-    setConnectError('');
-    if (onConnect) {
-      const res = await onConnect(type, addr);
-      if (res && !res.success) {
-        setConnectError(res.error || 'Wallet connection failed.');
-      }
-    }
-  };
 
   const handleKeypadPress = (val) => {
     if (val === 'back') {
@@ -222,50 +210,22 @@ const Dashboard = ({ onConnect }) => {
     <div className="w-full space-y-5">
       {/* Unlinked Wallet Prompt Banner (only shown when no account is linked) */}
       {!state.isConnected && (
-        <div className="p-4 sm:p-5 rounded-3xl bg-[#141916] border border-[#B9F046]/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-3xl bg-[#141916] border border-[#B9F046]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="text-xs font-mono font-bold text-[#B9F046] uppercase mb-0.5">
               No Stellar Account Linked
             </div>
             <p className="text-xs sm:text-sm text-[#8E9893]">
-              Connect Freighter, link any Stellar public key (`G...`), or create a Testnet Sandbox keypair to fund & settle intents.
+              Choose Freighter, xBull, link an existing G... address, or test with Sandbox inside the wallet selector.
             </p>
-            {connectError && (
-              <p className="text-xs text-red-400 mt-1.5 font-medium">{connectError}</p>
-            )}
           </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={linkAddress}
-                onChange={(e) => setLinkAddress(e.target.value)}
-                placeholder="Paste Stellar G... address"
-                className="px-3 py-2 rounded-xl bg-[#101412] border border-white/[0.08] text-xs font-mono text-white outline-none focus:border-[#B9F046] w-full sm:w-48"
-              />
-              <button
-                type="button"
-                onClick={() => handleConnectAction('linked', linkAddress)}
-                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold whitespace-nowrap"
-              >
-                Link
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleConnectAction('freighter')}
-              className="px-4 py-2 rounded-xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] text-xs font-extrabold whitespace-nowrap"
-            >
-              Connect Freighter
-            </button>
-            <button
-              type="button"
-              onClick={() => handleConnectAction('instant')}
-              className="px-3.5 py-2 rounded-xl bg-[#101412] border border-white/[0.08] hover:border-[#B9F046]/40 text-white text-xs font-semibold whitespace-nowrap"
-            >
-              Testnet Sandbox
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={openWalletModal}
+            className="px-5 py-2.5 rounded-xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] text-xs font-extrabold whitespace-nowrap shadow-md shadow-[#B9F046]/20"
+          >
+            Connect Wallet
+          </button>
         </div>
       )}
 

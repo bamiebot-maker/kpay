@@ -1,14 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Zap,
-  Shield,
   Clock,
-  TrendingUp,
   Sparkles,
   ArrowRight,
   ExternalLink,
-  Rocket,
-  Coins,
   ArrowRightLeft,
   Cpu,
   ShieldCheck,
@@ -17,77 +14,12 @@ import {
   Terminal,
   RefreshCw,
   BarChart3,
-  CheckCircle2
+  CheckCircle2,
+  Wallet
 } from 'lucide-react';
-import stellarService from '../services/stellarService';
 
-const Landing = ({ onConnect }) => {
-  const [isConnecting, setIsConnecting] = useState(false);
-  const [hasFreighter, setHasFreighter] = useState(false);
-  const [connectError, setConnectError] = useState('');
-  const [showLinkInput, setShowLinkInput] = useState(false);
-  const [customAddress, setCustomAddress] = useState('');
+const Landing = ({ onOpenWalletModal }) => {
   const [simPreset, setSimPreset] = useState('fee'); // 'fee' | 'sdex' | 'escrow'
-
-  useEffect(() => {
-    const checkFreighter = async () => {
-      const available = await stellarService.isFreighterAvailable();
-      setHasFreighter(available);
-    };
-    checkFreighter();
-  }, []);
-
-  const handleConnectFreighter = async () => {
-    setIsConnecting(true);
-    setConnectError('');
-    try {
-      if (onConnect) {
-        const res = await onConnect('freighter');
-        if (res && !res.success) {
-          setConnectError(res.error || 'Freighter wallet not detected. Install Freighter or link your Stellar address below.');
-        }
-      }
-    } catch (e) {
-      setConnectError(e.message || 'Failed to connect Freighter.');
-    } finally {
-      setIsConnecting(false);
-    }
-  };
-
-  const handleConnectLinkedAddress = async (e) => {
-    e.preventDefault();
-    setIsConnecting(true);
-    setConnectError('');
-    try {
-      if (onConnect) {
-        const res = await onConnect('linked', customAddress);
-        if (res && !res.success) {
-          setConnectError(res.error || 'Invalid Stellar G... public key.');
-        }
-      }
-    } catch (err) {
-      setConnectError(err.message || 'Failed to link account.');
-    } finally {
-      setIsConnecting(false);
-    }
-  };
-
-  const handleConnectInstantSandbox = async () => {
-    setIsConnecting(true);
-    setConnectError('');
-    try {
-      if (onConnect) {
-        const res = await onConnect('instant');
-        if (res && !res.success) {
-          setConnectError(res.error || 'Failed to launch Testnet Sandbox.');
-        }
-      }
-    } catch (e) {
-      setConnectError(e.message || 'Failed to launch sandbox.');
-    } finally {
-      setIsConnecting(false);
-    }
-  };
 
   const simScenarios = {
     fee: {
@@ -227,12 +159,11 @@ const Landing = ({ onConnect }) => {
               </a>
 
               <button
-                onClick={handleConnectInstantSandbox}
-                disabled={isConnecting}
+                onClick={onOpenWalletModal}
                 className="h-10 px-4 text-xs font-extrabold rounded-xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] transition-all flex items-center space-x-1.5 shadow-md shadow-[#B9F046]/20"
               >
-                <Sparkles className="w-3.5 h-3.5 fill-current" />
-                <span>Instant Demo</span>
+                <Wallet className="w-3.5 h-3.5" />
+                <span>Connect Wallet</span>
               </button>
             </div>
           </div>
@@ -262,71 +193,24 @@ const Landing = ({ onConnect }) => {
             let 25 collaborative micro-bots execute autonomously at 100 stroops per op.
           </p>
 
-          {/* Action Buttons: FIXED PROPORTIONS & CLEAN ALIGNMENT */}
+          {/* Action Buttons: Opens Wallet Selector Modal instead of auto-entering Sandbox */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3.5 mb-8 max-w-lg mx-auto">
-            {/* Primary: Instant Demo Sandbox */}
             <button
-              onClick={handleConnectInstantSandbox}
-              disabled={isConnecting}
+              onClick={onOpenWalletModal}
               className="w-full sm:w-auto h-12 px-6 rounded-xl font-bold text-sm text-[#090C0B] bg-[#B9F046] hover:bg-[#C8F75D] shadow-lg shadow-[#B9F046]/20 transition-all flex items-center justify-center space-x-2.5 whitespace-nowrap active:scale-[0.98]"
             >
-              <Sparkles className="w-4 h-4 fill-current" />
-              <span>Launch 1-Click Sandbox</span>
-              <span className="px-2 py-0.5 rounded-md bg-black/15 text-[11px] font-mono font-extrabold tracking-tight">
-                10k XLM
-              </span>
+              <Wallet className="w-4 h-4" />
+              <span>Connect Wallet</span>
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
             </button>
 
-            {/* Secondary: Freighter Wallet */}
-            <button
-              onClick={handleConnectFreighter}
-              disabled={isConnecting}
+            <Link
+              to="/dashboard"
               className="w-full sm:w-auto h-12 px-5 rounded-xl font-semibold text-sm text-white bg-[#141916] hover:bg-[#1A211D] border border-white/[0.08] hover:border-[#B9F046]/40 transition-all flex items-center justify-center space-x-2 whitespace-nowrap active:scale-[0.98]"
             >
-              <Coins className="w-4 h-4 text-[#B9F046]" />
-              <span>{hasFreighter ? 'Connect Freighter' : 'Connect Freighter'}</span>
-            </button>
-          </div>
-
-          {/* Link Own Stellar Account Option + Connection Error Feedback */}
-          <div className="mb-8 space-y-3">
-            {connectError && (
-              <div className="max-w-lg mx-auto px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
-                {connectError}
-              </div>
-            )}
-
-            {!showLinkInput ? (
-              <button
-                type="button"
-                onClick={() => setShowLinkInput(true)}
-                className="text-xs text-[#8E9893] hover:text-[#B9F046] underline underline-offset-4 transition-colors font-mono"
-              >
-                Or link your existing Stellar address (G...)
-              </button>
-            ) : (
-              <form
-                onSubmit={handleConnectLinkedAddress}
-                className="max-w-lg mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-2xl bg-[#141916] border border-white/[0.08]"
-              >
-                <input
-                  type="text"
-                  value={customAddress}
-                  onChange={(e) => setCustomAddress(e.target.value)}
-                  placeholder="Enter your Stellar public key (G...)"
-                  className="flex-1 px-3 py-2 bg-[#101412] rounded-xl text-xs font-mono text-white outline-none border border-white/[0.05] focus:border-[#B9F046]"
-                  required
-                />
-                <button
-                  type="submit"
-                  disabled={isConnecting}
-                  className="px-4 py-2 rounded-xl bg-[#B9F046] text-[#090C0B] font-extrabold text-xs whitespace-nowrap"
-                >
-                  Link Account
-                </button>
-              </form>
-            )}
+              <Sparkles className="w-4 h-4 text-[#B9F046]" />
+              <span>Open Console</span>
+            </Link>
           </div>
 
           <p className="text-xs text-[#8E9893] mb-8 flex items-center justify-center space-x-2">
@@ -591,15 +475,14 @@ const Landing = ({ onConnect }) => {
           </div>
         </footer>
 
-        {/* Mobile Sticky Quick Launch Dock: SLEEK & WELL SIZED */}
+        {/* Mobile Sticky Quick Launch Dock */}
         <div className="block md:hidden fixed bottom-0 left-0 right-0 p-3 bg-[#090C0B]/95 backdrop-blur-xl border-t border-white/[0.08] z-50 safe-area-bottom">
           <button
-            onClick={handleConnectInstantSandbox}
-            disabled={isConnecting}
+            onClick={onOpenWalletModal}
             className="w-full h-12 rounded-xl bg-[#B9F046] text-[#090C0B] font-extrabold text-sm shadow-lg shadow-[#B9F046]/20 flex items-center justify-center space-x-2 active:scale-95 transition-transform"
           >
-            <Sparkles className="w-4 h-4 fill-current" />
-            <span>Launch 1-Click Sandbox (10k XLM)</span>
+            <Wallet className="w-4 h-4" />
+            <span>Connect Stellar Wallet</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           </button>
         </div>

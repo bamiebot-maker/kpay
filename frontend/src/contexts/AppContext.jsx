@@ -162,6 +162,10 @@ function appReducer(state, action) {
 
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
+  const [isWalletModalOpen, setIsWalletModalOpen] = React.useState(false);
+
+  const openWalletModal = useCallback(() => setIsWalletModalOpen(true), []);
+  const closeWalletModal = useCallback(() => setIsWalletModalOpen(false), []);
 
   // Load live Stellar network stats & real-time market data
   const loadNetworkStats = useCallback(async () => {
@@ -528,6 +532,9 @@ export function AppProvider({ children }) {
   const value = {
     state,
     dispatch,
+    isWalletModalOpen,
+    openWalletModal,
+    closeWalletModal,
     connectWallet,
     disconnectWallet,
     fundWithFriendbot,

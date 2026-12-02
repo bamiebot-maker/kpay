@@ -81,11 +81,11 @@ const Header = ({ onDisconnect, onConnect }) => {
         <div className="flex items-center space-x-2.5 sm:space-x-3">
           {!state.isConnected ? (
             <button
-              onClick={() => onConnect && onConnect('freighter')}
+              onClick={() => onConnect && onConnect()}
               className="flex items-center space-x-1.5 text-xs bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] font-extrabold px-3.5 py-2 rounded-xl transition-all"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Connect Freighter</span>
+              <span>Connect Wallet</span>
             </button>
           ) : (
             <>

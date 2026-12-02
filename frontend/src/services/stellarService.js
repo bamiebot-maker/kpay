@@ -231,6 +231,57 @@ class StellarService {
     }
   }
 
+  // Check if xBull extension is available
+  isXBullAvailable() {
+    return typeof window !== 'undefined' && !!window.xBullSDK;
+  }
+
+  // Connect via xBull Wallet browser extension
+  async connectXBull() {
+    try {
+      if (!this.isXBullAvailable()) {
+        return {
+          success: false,
+          error: 'xBull wallet extension not detected. Install xBull from xbull.app or select another wallet.'
+        };
+      }
+
+      await window.xBullSDK.connect({
+        canRequestPublicKey: true,
+        canRequestSign: true
+      });
+      const publicKey = await window.xBullSDK.getPublicKey();
+      if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
+        return {
+          success: false,
+          error: 'No valid Stellar public key returned from xBull.'
+        };
+      }
+
+      this.walletType = 'xbull';
+      this.publicKey = publicKey;
+      this.secretKey = null;
+      this.network = 'TESTNET';
+      this.networkPassphrase = StellarSdk.Networks.TESTNET;
+      localStorage.setItem('kpay_wallet_type', 'xbull');
+
+      const balances = await this.getAccountBalance(this.publicKey);
+      return {
+        success: true,
+        address: this.publicKey,
+        balance: `${balances.XLM} XLM`,
+        balances,
+        network: 'Stellar Testnet',
+        walletType: 'xBull'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error.message || 'Failed to connect xBull wallet.'
+      };
+    }
+  }
+
   // Primary Connect Method — strictly honors user selection (never silently creates a fake wallet)
   async connectWallet(preferType = 'freighter', customAddress = null) {
     if (preferType === 'instant' || preferType === 'sandbox') {
@@ -241,6 +292,10 @@ class StellarService {
       return this.connectPublicKey(customAddress);
     }
 
+    if (preferType === 'xbull') {
+      return this.connectXBull();
+    }
+
     if (preferType === 'freighter') {
       return this.connectFreighter();
     }
@@ -248,6 +303,9 @@ class StellarService {
     const savedType = localStorage.getItem('kpay_wallet_type');
     if (savedType === 'freighter') {
       return this.connectFreighter();
+    }
+    if (savedType === 'xbull') {
+      return this.connectXBull();
     }
     if (savedType === 'linked') {
       return this.connectPublicKey();
@@ -439,6 +497,15 @@ class StellarService {
         throw new Error(signed.error.message || 'Freighter signature cancelled or failed.');
       }
       const signedTx = StellarSdk.TransactionBuilder.fromXDR(signed.signedTxXdr, this.networkPassphrase);
+      return await this.server.submitTransaction(signedTx);
+    }
+
+    if (this.walletType === 'xbull' && this.isXBullAvailable()) {
+      const signedXdr = await window.xBullSDK.sign({
+        xdr: transaction.toXDR(),
+        network: this.networkPassphrase
+      });
+      const signedTx = StellarSdk.TransactionBuilder.fromXDR(signedXdr, this.networkPassphrase);
       return await this.server.submitTransaction(signedTx);
     }
 

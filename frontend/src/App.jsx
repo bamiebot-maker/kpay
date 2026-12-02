@@ -11,6 +11,7 @@ import Profile from './screens/Profile';
 import BottomNav from './components/BottomNav';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
+import WalletModal from './components/WalletModal';
 import './App.css';
 
 function AppShell({ onDisconnect, onConnect }) {
@@ -47,7 +48,14 @@ function AppShell({ onDisconnect, onConnect }) {
 }
 
 function AppRoutes() {
-  const { state, connectWallet, disconnectWallet } = useContext(AppContext);
+  const {
+    state,
+    isWalletModalOpen,
+    openWalletModal,
+    closeWalletModal,
+    connectWallet,
+    disconnectWallet
+  } = useContext(AppContext);
   const navigate = useNavigate();
 
   // Clear any legacy auto-connect flags on startup so user always links explicitly
@@ -70,22 +78,30 @@ function AppRoutes() {
   };
 
   return (
-    <Routes>
-      <Route
-        path="/"
-        element={
-          state.isConnected ? (
-            <Navigate to="/dashboard" replace />
-          ) : (
-            <Landing onConnect={handleConnect} />
-          )
-        }
+    <>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            state.isConnected ? (
+              <Navigate to="/dashboard" replace />
+            ) : (
+              <Landing onOpenWalletModal={openWalletModal} />
+            )
+          }
+        />
+        <Route
+          path="/*"
+          element={<AppShell onDisconnect={handleDisconnect} onConnect={openWalletModal} />}
+        />
+      </Routes>
+
+      <WalletModal
+        isOpen={isWalletModalOpen}
+        onClose={closeWalletModal}
+        onSelectWallet={handleConnect}
       />
-      <Route
-        path="/*"
-        element={<AppShell onDisconnect={handleDisconnect} onConnect={handleConnect} />}
-      />
-    </Routes>
+    </>
   );
 }
 

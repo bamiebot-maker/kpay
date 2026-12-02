@@ -2,13 +2,11 @@ import React, { useContext, useState } from 'react';
 import { AppContext } from '../contexts/AppContext';
 import { User, Copy, ExternalLink, Sparkles, Check } from 'lucide-react';
 
-const Profile = ({ onConnect }) => {
-  const { state, fundWithFriendbot } = useContext(AppContext);
+const Profile = () => {
+  const { state, fundWithFriendbot, openWalletModal } = useContext(AppContext);
   const { user, isConnected } = state;
   const [copied, setCopied] = useState(false);
   const [funding, setFunding] = useState(false);
-  const [linkAddr, setLinkAddr] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
 
   const copyAddress = () => {
     if (user.address) {
@@ -49,52 +47,17 @@ const Profile = ({ onConnect }) => {
             <div>
               <h2 className="text-lg font-bold text-white">No Stellar Account Linked</h2>
               <p className="text-xs text-[#8E9893] mt-1">
-                Connect your Freighter wallet, link an existing Stellar public key (`G...`), or create a Testnet Sandbox wallet.
+                Choose Freighter, xBull, link an existing Stellar public key (G...), or optionally select Testnet Sandbox inside the wallet selector.
               </p>
-              {errorMsg && <p className="text-xs text-red-400 mt-2">{errorMsg}</p>}
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={linkAddr}
-                onChange={(e) => setLinkAddr(e.target.value)}
-                placeholder="Paste Stellar G... public key"
-                className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#101412] border border-white/[0.08] text-xs font-mono text-white outline-none focus:border-[#B9F046]"
-              />
-              <button
-                type="button"
-                onClick={async () => {
-                  setErrorMsg('');
-                  const res = onConnect && (await onConnect('linked', linkAddr));
-                  if (res && !res.success) setErrorMsg(res.error);
-                }}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold"
-              >
-                Link Address
-              </button>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  setErrorMsg('');
-                  const res = onConnect && (await onConnect('freighter'));
-                  if (res && !res.success) setErrorMsg(res.error);
-                }}
-                className="flex-1 py-3 rounded-2xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] text-xs font-extrabold"
-              >
-                Connect Freighter
-              </button>
-              <button
-                type="button"
-                onClick={() => onConnect && onConnect('instant')}
-                className="flex-1 py-3 rounded-2xl bg-[#101412] border border-white/[0.08] hover:border-[#B9F046]/40 text-white text-xs font-bold"
-              >
-                Launch Testnet Sandbox (10k XLM)
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={openWalletModal}
+              className="w-full py-3.5 rounded-2xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] text-xs font-extrabold shadow-lg shadow-[#B9F046]/20 transition-all"
+            >
+              Connect Stellar Wallet
+            </button>
           </div>
         ) : (
           <>
