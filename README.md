@@ -108,6 +108,7 @@ Navigate to `http://localhost:5173`:
 
 ## 📜 Soroban Smart Contract & Architecture
 
+- **4-Phase Beta Roadmap (200 Issues):** See [`docs/roadmap-4-phases.md`](docs/roadmap-4-phases.md) for the complete 4-phase Drips Wave build plan (50 issues per phase leading to Public Beta launch).
 - **Technical Architecture & Ecosystem Positioning:** See [`docs/technical-architecture.md`](docs/technical-architecture.md) for the full SCF-aligned system diagram, On-Chain vs. Off-Chain state breakdown, security threat model, and ecosystem differentiation.
 - **Intent Flow Guide:** See [`docs/flow-outline.md`](docs/flow-outline.md) for the step-by-step intent lifecycle.
 - **Soroban Smart Contract (`contracts/soroban_kpay/`):**
