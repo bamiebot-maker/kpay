@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Zap,
   Clock,
@@ -193,7 +192,7 @@ const Landing = ({ onOpenWalletModal }) => {
             let 25 collaborative micro-bots execute autonomously at 100 stroops per op.
           </p>
 
-          {/* Action Buttons: Opens Wallet Selector Modal instead of auto-entering Sandbox */}
+          {/* Action Buttons: Opens Wallet Selector Modal (No unauthenticated console bypass) */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3.5 mb-8 max-w-lg mx-auto">
             <button
               onClick={onOpenWalletModal}
@@ -204,13 +203,15 @@ const Landing = ({ onOpenWalletModal }) => {
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
             </button>
 
-            <Link
-              to="/dashboard"
+            <a
+              href="https://stellar.expert/explorer/testnet/contract/CDNA7D5BA2POANAVGA4B6EMZYIGFCHCUFOZOOX2BNPWP5SAOY6JBHFDC"
+              target="_blank"
+              rel="noopener noreferrer"
               className="w-full sm:w-auto h-12 px-5 rounded-xl font-semibold text-sm text-white bg-[#141916] hover:bg-[#1A211D] border border-white/[0.08] hover:border-[#B9F046]/40 transition-all flex items-center justify-center space-x-2 whitespace-nowrap active:scale-[0.98]"
             >
-              <Sparkles className="w-4 h-4 text-[#B9F046]" />
-              <span>Open Console</span>
-            </Link>
+              <ExternalLink className="w-4 h-4 text-[#B9F046]" />
+              <span>Soroban Contract</span>
+            </a>
           </div>
 
           <p className="text-xs text-[#8E9893] mb-8 flex items-center justify-center space-x-2">

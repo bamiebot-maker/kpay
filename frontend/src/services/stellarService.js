@@ -1,4 +1,5 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
+import albedo from '@albedo-link/intent';
 import {
   isConnected as isFreighterConnected,
   requestAccess as requestFreighterAccess,
@@ -282,6 +283,44 @@ class StellarService {
     }
   }
 
+  // Connect via Albedo Web/Mobile Cryptographic Signer (no browser extension required)
+  async connectAlbedo() {
+    try {
+      const res = await albedo.publicKey({
+        token: `kpay-${Date.now()}`
+      });
+      const publicKey = res?.pubkey;
+      if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
+        return {
+          success: false,
+          error: 'No valid Stellar public key returned from Albedo.'
+        };
+      }
+
+      this.walletType = 'albedo';
+      this.publicKey = publicKey;
+      this.secretKey = null;
+      this.network = 'TESTNET';
+      this.networkPassphrase = StellarSdk.Networks.TESTNET;
+      localStorage.setItem('kpay_wallet_type', 'albedo');
+
+      const balances = await this.getAccountBalance(this.publicKey);
+      return {
+        success: true,
+        address: this.publicKey,
+        balance: `${balances.XLM} XLM`,
+        balances,
+        network: 'Stellar Testnet',
+        walletType: 'Albedo'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: error?.message || 'Albedo authentication cancelled or failed.'
+      };
+    }
+  }
+
   // Primary Connect Method — strictly honors user selection (never silently creates a fake wallet)
   async connectWallet(preferType = 'freighter', customAddress = null) {
     if (preferType === 'instant' || preferType === 'sandbox') {
@@ -296,25 +335,15 @@ class StellarService {
       return this.connectXBull();
     }
 
+    if (preferType === 'albedo') {
+      return this.connectAlbedo();
+    }
+
     if (preferType === 'freighter') {
       return this.connectFreighter();
     }
 
-    const savedType = localStorage.getItem('kpay_wallet_type');
-    if (savedType === 'freighter') {
-      return this.connectFreighter();
-    }
-    if (savedType === 'xbull') {
-      return this.connectXBull();
-    }
-    if (savedType === 'linked') {
-      return this.connectPublicKey();
-    }
-    if (savedType === 'sandbox') {
-      return this.connectInstantTestnetWallet();
-    }
-
-    return { success: false, error: 'No wallet selected.' };
+    return { success: false, error: 'Please select a wallet provider.' };
   }
 
   // Fetch multi-asset balances from Stellar Horizon
@@ -506,6 +535,19 @@ class StellarService {
         network: this.networkPassphrase
       });
       const signedTx = StellarSdk.TransactionBuilder.fromXDR(signedXdr, this.networkPassphrase);
+      return await this.server.submitTransaction(signedTx);
+    }
+
+    if (this.walletType === 'albedo') {
+      const signed = await albedo.tx({
+        xdr: transaction.toXDR(),
+        network: 'testnet',
+        pubkey: this.publicKey
+      });
+      if (!signed?.signed_envelope_xdr) {
+        throw new Error('Albedo signature cancelled or failed.');
+      }
+      const signedTx = StellarSdk.TransactionBuilder.fromXDR(signed.signed_envelope_xdr, this.networkPassphrase);
       return await this.server.submitTransaction(signedTx);
     }
 
@@ -733,6 +775,8 @@ class StellarService {
     this.secretKey = null;
     localStorage.removeItem('kpay_wallet_type');
     localStorage.removeItem('kpay_linked_address');
+    localStorage.removeItem('kpay_stellar_secret');
+    localStorage.removeItem('kpay_stellar_public');
     localStorage.removeItem('kpay-connected');
   }
 

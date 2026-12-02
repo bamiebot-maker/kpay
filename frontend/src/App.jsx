@@ -58,10 +58,13 @@ function AppRoutes() {
   } = useContext(AppContext);
   const navigate = useNavigate();
 
-  // Clear any legacy auto-connect flags on startup so user always links explicitly
+  // Clear any legacy auto-connect or sandbox flags on startup so nobody enters without explicitly connecting
   useEffect(() => {
     localStorage.removeItem('kpay-connected');
     localStorage.removeItem('kpay_wallet_type');
+    localStorage.removeItem('kpay_linked_address');
+    localStorage.removeItem('kpay_stellar_secret');
+    localStorage.removeItem('kpay_stellar_public');
   }, []);
 
   const handleConnect = async (preferType, customAddress = null) => {
@@ -92,7 +95,13 @@ function AppRoutes() {
         />
         <Route
           path="/*"
-          element={<AppShell onDisconnect={handleDisconnect} onConnect={openWalletModal} />}
+          element={
+            state.isConnected ? (
+              <AppShell onDisconnect={handleDisconnect} onConnect={openWalletModal} />
+            ) : (
+              <Landing onOpenWalletModal={openWalletModal} />
+            )
+          }
         />
       </Routes>
 
