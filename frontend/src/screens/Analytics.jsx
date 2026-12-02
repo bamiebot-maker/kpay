@@ -40,11 +40,15 @@ const Analytics = () => {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] text-center">
-            <div className="text-xl font-bold text-[#B9F046] font-mono">100 Stroops</div>
-            <div className="text-[11px] text-[#8E9893] mt-0.5">Base Fee per Op</div>
+            <div className="text-xl font-bold text-[#B9F046] font-mono">
+              {networkStats?.gasPrice?.current || 100} Stroops
+            </div>
+            <div className="text-[11px] text-[#8E9893] mt-0.5">Live Base Fee per Op</div>
           </div>
           <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] text-center">
-            <div className="text-xl font-bold text-white font-mono">5.0s</div>
+            <div className="text-xl font-bold text-white font-mono">
+              {networkStats?.ledgerCloseTime || '5.0s'}
+            </div>
             <div className="text-[11px] text-[#8E9893] mt-0.5">Average Finality</div>
           </div>
           <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] text-center">
@@ -52,8 +56,10 @@ const Analytics = () => {
             <div className="text-[11px] text-[#8E9893] mt-0.5">Active Swarm Bots</div>
           </div>
           <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] text-center">
-            <div className="text-xl font-bold text-white font-mono">99.9%</div>
-            <div className="text-[11px] text-[#8E9893] mt-0.5">Ledger Uptime</div>
+            <div className="text-xl font-bold text-white font-mono">
+              {networkStats?.lastBlock ? `#${networkStats.lastBlock.toLocaleString()}` : 'Syncing...'}
+            </div>
+            <div className="text-[11px] text-[#8E9893] mt-0.5">Latest Horizon Ledger</div>
           </div>
         </div>
       </div>

@@ -7,30 +7,30 @@ class SwarmEngine {
         this.lastRecommendation = null;
     }
     
-    initializeMicrobots(count) {
+    initializeMicrobots() {
+        // Exact deterministic 25-bot roster matching documented specializations (6/5/5/5/4)
+        const distribution = [
+            { spec: 'stellar_fee_stats', count: 6, weight: 1.0 },
+            { spec: 'ledger_congestion', count: 5, weight: 0.9 },
+            { spec: 'sdex_liquidity_flow', count: 5, weight: 0.85 },
+            { spec: 'soroban_compute_meter', count: 5, weight: 0.9 },
+            { spec: 'temporal_patterns', count: 4, weight: 0.75 }
+        ];
+
         const bots = [];
-        for (let i = 0; i < count; i++) {
-            bots.push({
-                id: i,
-                specialization: this.getRandomSpecialization(),
-                weight: Math.random() * 0.8 + 0.2, // 0.2 to 1.0
-                performance: 0.5,
-                lastVote: null
-            });
+        let id = 0;
+        for (const group of distribution) {
+            for (let i = 0; i < group.count; i++) {
+                bots.push({
+                    id: id++,
+                    specialization: group.spec,
+                    weight: group.weight,
+                    performance: 1.0,
+                    lastVote: null
+                });
+            }
         }
         return bots;
-    }
-    
-    getRandomSpecialization() {
-        const specializations = [
-            'stellar_fee_stats',       // Analyzes Stellar stroops & surge pricing
-            'ledger_congestion',       // Analyzes 5-second ledger transaction capacity
-            'temporal_patterns',       // Analyzes off-peak vs high-volume periods
-            'sdex_liquidity_flow',     // Analyzes Stellar DEX liquidity & spread
-            'stellar_mempool_density', // Analyzes Stellar transaction queue
-            'soroban_compute_meter'    // Analyzes Soroban smart contract instruction limits
-        ];
-        return specializations[Math.floor(Math.random() * specializations.length)];
     }
     
     async analyzeConditions(intentData = {}) {

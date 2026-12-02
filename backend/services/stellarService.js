@@ -78,14 +78,14 @@ class StellarBackendService {
         }
 
         return {
-            latestLedger: 5128934,
+            latestLedger: 0,
             closedAt: new Date().toISOString(),
-            operationCount: 142,
-            transactionCount: 88,
+            operationCount: 0,
+            transactionCount: 0,
             baseFee: 100,
             baseReserve: '0.5 XLM',
             avgCloseTime: '5.0s',
-            capacityUsage: 0.15
+            capacityUsage: 0
         };
     }
 
@@ -110,7 +110,7 @@ class StellarBackendService {
         } catch (e) {
             console.error('Error fetching Stellar account balance:', e.message);
         }
-        return { success: false, balances: { XLM: '10000.00' } };
+        return { success: false, balances: { XLM: '0.00' } };
     }
 
     /**
@@ -151,13 +151,8 @@ class StellarBackendService {
         }
 
         return {
-            success: true,
-            paths: [{
-                sourceAsset: 'XLM',
-                sourceAmount: (parseFloat(destinationAmount) * 0.12).toFixed(4),
-                pathHops: 1,
-                rate: '0.1200'
-            }]
+            success: false,
+            paths: []
         };
     }
 }

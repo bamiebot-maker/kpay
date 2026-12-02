@@ -22,6 +22,7 @@ const initialState = {
   user: {
     address: null,
     balance: '0 XLM',
+    balances: { XLM: '0.0000', USDC: '0.0000', EURC: '0.0000' },
     network: 'Stellar Testnet',
     walletType: null,
     secretKey: null
@@ -31,20 +32,29 @@ const initialState = {
     executedIntents: 0,
     cancelledIntents: 0,
     totalVolume: 0,
-    averageConfidence: 90,
+    averageConfidence: 0,
     gasSaved: '0 Stroops'
+  },
+  marketData: {
+    xlmUsd: null,
+    xlmChange24h: null,
+    usdcUsd: 1.0,
+    usdcChange24h: 0,
+    eurcUsd: null,
+    eurcChange24h: null,
+    updatedAt: null
   },
   recentIntents: [],
   networkStats: {
     gasPrice: {
       current: 100,
       average: 100,
-      fast: 120,
+      fast: 100,
       slow: 100,
       unit: 'Stroops'
     },
-    pendingTransactions: 56,
-    lastBlock: 49839420,
+    pendingTransactions: 0,
+    lastBlock: 0,
     ledgerCloseTime: '5.0s'
   },
   isConnected: false,
@@ -103,6 +113,12 @@ function appReducer(state, action) {
         ...state,
         networkStats: { ...state.networkStats, ...action.payload }
       };
+
+    case 'SET_MARKET_DATA':
+      return {
+        ...state,
+        marketData: { ...state.marketData, ...action.payload }
+      };
     
     case 'SET_INTENTS':
       return {
@@ -144,12 +160,13 @@ function appReducer(state, action) {
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Load live Stellar network stats from Horizon
+  // Load live Stellar network stats & real-time market data
   const loadNetworkStats = useCallback(async () => {
     try {
-      const [gasPrice, networkStats] = await Promise.all([
+      const [gasPrice, networkStats, marketData] = await Promise.all([
         stellarService.getGasPrice(),
-        stellarService.getNetworkStats()
+        stellarService.getNetworkStats(),
+        stellarService.getMarketData()
       ]);
       
       dispatch({
@@ -161,20 +178,35 @@ export function AppProvider({ children }) {
           ledgerCloseTime: networkStats.ledgerCloseTime || '5.0s'
         }
       });
+
+      if (marketData && marketData.xlmUsd !== null) {
+        dispatch({
+          type: 'SET_MARKET_DATA',
+          payload: marketData
+        });
+      }
     } catch (error) {
       console.warn('Network stats loading notice:', error);
     }
   }, []);
 
-  // Load account balance from Horizon
+  // Load multi-asset balances from Stellar Horizon
   const refreshAccountBalance = useCallback(async (address = state.user.address) => {
     if (!address) return;
     try {
       const balances = await stellarService.getAccountBalance(address);
-      if (balances.XLM) {
+      if (balances) {
         dispatch({
           type: 'SET_USER',
-          payload: { balance: `${balances.XLM} XLM` }
+          payload: {
+            balance: `${balances.XLM || '0.0000'} XLM`,
+            balances: {
+              XLM: balances.XLM || '0.0000',
+              USDC: balances.USDC || '0.0000',
+              EURC: balances.EURC || '0.0000',
+              ...balances
+            }
+          }
         });
       }
     } catch (e) {
@@ -220,6 +252,7 @@ export function AppProvider({ children }) {
           payload: {
             address: result.address,
             balance: result.balance,
+            balances: result.balances || { XLM: parseFloat(result.balance || 0).toFixed(4), USDC: '0.0000', EURC: '0.0000' },
             network: result.network,
             walletType: result.walletType,
             secretKey: result.secretKey || null
@@ -436,16 +469,23 @@ export function AppProvider({ children }) {
 
     // Subscribe to real-time Firestore updates across all clients
     const unsubFirestore = firebaseService.subscribeToIntents((realtimeIntents) => {
-      if (realtimeIntents && realtimeIntents.length > 0) {
+      if (Array.isArray(realtimeIntents)) {
         dispatch({ type: 'SET_INTENTS', payload: realtimeIntents });
         const executed = realtimeIntents.filter(i => i.status === 'executed').length;
+        const cancelled = realtimeIntents.filter(i => i.status === 'cancelled').length;
         const totalVol = realtimeIntents.reduce((sum, i) => sum + (parseFloat(i.amount) || 0), 0);
+        const withConfidence = realtimeIntents.filter(i => i.swarmAnalysis && i.swarmAnalysis.confidence);
+        const avgConf = withConfidence.length > 0
+          ? Math.round(withConfidence.reduce((s, i) => s + i.swarmAnalysis.confidence, 0) / withConfidence.length)
+          : 0;
         dispatch({
           type: 'SET_ANALYTICS',
           payload: {
             totalIntents: realtimeIntents.length,
             executedIntents: executed,
-            totalVolume: totalVol
+            cancelledIntents: cancelled,
+            totalVolume: totalVol,
+            averageConfidence: avgConf
           }
         });
       }

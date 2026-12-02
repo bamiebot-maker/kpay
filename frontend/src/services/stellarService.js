@@ -143,20 +143,21 @@ class StellarService {
       localStorage.setItem('kpay_stellar_public', this.publicKey);
 
       let balance = '0.0000';
+      let balances = { XLM: '0.0000', USDC: '0.0000', EURC: '0.0000' };
       try {
-        const account = await this.server.loadAccount(this.publicKey);
-        const nativeBalance = account.balances.find(b => b.asset_type === 'native');
-        balance = nativeBalance ? parseFloat(nativeBalance.balance).toFixed(4) : '0.0000';
+        balances = await this.getAccountBalance(this.publicKey);
+        if (parseFloat(balances.XLM) <= 0) {
+          const funded = await this.fundWithFriendbot(this.publicKey);
+          if (funded) {
+            balances = await this.getAccountBalance(this.publicKey);
+          }
+        }
+        balance = balances.XLM || '0.0000';
       } catch (e) {
         const funded = await this.fundWithFriendbot(this.publicKey);
         if (funded) {
-          try {
-            const account = await this.server.loadAccount(this.publicKey);
-            const nativeBalance = account.balances.find(b => b.asset_type === 'native');
-            balance = nativeBalance ? parseFloat(nativeBalance.balance).toFixed(4) : '10000.0000';
-          } catch (reloadErr) {
-            balance = '10000.0000';
-          }
+          balances = await this.getAccountBalance(this.publicKey);
+          balance = balances.XLM || '0.0000';
         }
       }
 
@@ -165,6 +166,7 @@ class StellarService {
         address: this.publicKey,
         secretKey: this.secretKey,
         balance: `${balance} XLM`,
+        balances,
         network: 'Stellar Testnet',
         walletType: 'Instant Stellar Sandbox'
       };
@@ -283,6 +285,38 @@ class StellarService {
     };
   }
 
+  // Fetch real-time market prices & 24h change (CoinGecko public API)
+  async getMarketData() {
+    try {
+      const res = await fetch(
+        'https://api.coingecko.com/api/v3/simple/price?ids=stellar,usd-coin,euro-coin&vs_currencies=usd&include_24hr_change=true'
+      );
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          success: true,
+          xlmUsd: data.stellar?.usd ?? null,
+          xlmChange24h: data.stellar?.usd_24h_change ?? null,
+          usdcUsd: data['usd-coin']?.usd ?? 1.0,
+          usdcChange24h: data['usd-coin']?.usd_24h_change ?? 0,
+          eurcUsd: data['euro-coin']?.usd ?? null,
+          eurcChange24h: data['euro-coin']?.usd_24h_change ?? null,
+          updatedAt: new Date().toISOString()
+        };
+      }
+    } catch (e) {}
+    return {
+      success: false,
+      xlmUsd: null,
+      xlmChange24h: null,
+      usdcUsd: 1.0,
+      usdcChange24h: null,
+      eurcUsd: null,
+      eurcChange24h: null,
+      updatedAt: null
+    };
+  }
+
   // Query live SDEX orderbook paths on Stellar Horizon
   async findPaymentPaths(sourceAssetCode = 'XLM', destAssetCode = 'USDC', destAmount = '10') {
     try {
@@ -318,10 +352,10 @@ class StellarService {
     return {
       success: true,
       hasLiveLiquidity: false,
-      sourceAmount: (parseFloat(destAmount || 1) * 0.125).toFixed(4),
+      sourceAmount: null,
       path: [],
-      estimatedRate: '0.1250',
-      route: `${sourceAssetCode} ➔ Stellar SDEX Preview ➔ ${destAssetCode}`
+      estimatedRate: null,
+      route: `${sourceAssetCode} ➔ Live SDEX lookup unavailable ➔ ${destAssetCode}`
     };
   }
 

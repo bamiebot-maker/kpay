@@ -25,7 +25,7 @@ import stellarService from '../services/stellarService';
 
 const Dashboard = () => {
   const { state, fundWithFriendbot, createIntent, executeIntent } = useContext(AppContext);
-  const { analytics, recentIntents, networkStats, user } = state;
+  const { analytics, recentIntents, networkStats, user, marketData } = state;
 
   const [copied, setCopied] = useState(false);
   const [funding, setFunding] = useState(false);
@@ -141,8 +141,47 @@ const Dashboard = () => {
     return `${addr.slice(0, 4)}...${addr.slice(-4)}`;
   };
 
-  const rawXlm = parseFloat(user.balance || 0);
-  const usdValue = (rawXlm * 0.125).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rawXlm = parseFloat(user.balances?.XLM ?? user.balance ?? 0) || 0;
+  const rawUsdc = parseFloat(user.balances?.USDC ?? 0) || 0;
+  const rawEurc = parseFloat(user.balances?.EURC ?? 0) || 0;
+
+  const xlmPrice = marketData?.xlmUsd ?? null;
+  const eurcPrice = marketData?.eurcUsd ?? null;
+  const xlmChange =
+    marketData?.xlmChange24h !== null && marketData?.xlmChange24h !== undefined
+      ? `${marketData.xlmChange24h >= 0 ? '+' : ''}${marketData.xlmChange24h.toFixed(2)}%`
+      : null;
+  const xlmIsPositive = (marketData?.xlmChange24h ?? 0) >= 0;
+
+  const xlmUsdNumeric = xlmPrice !== null ? rawXlm * xlmPrice : null;
+  const eurcUsdNumeric = eurcPrice !== null ? rawEurc * eurcPrice : 0;
+  const totalPortfolioUsd =
+    xlmUsdNumeric !== null
+      ? `$${(xlmUsdNumeric + rawUsdc + eurcUsdNumeric).toLocaleString(undefined, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        })}`
+      : `${rawXlm.toLocaleString()} XLM`;
+
+  const xlmUsdFormatted =
+    xlmUsdNumeric !== null
+      ? `$${xlmUsdNumeric.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : 'Live Feed';
+  const usdcUsdFormatted = `$${rawUsdc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const currentBaseFee = networkStats?.gasPrice?.current || 100;
+
+  const computeEstimatedSwap = (amt, from, to) => {
+    const n = parseFloat(amt || 0);
+    if (!n || from === to) return n.toFixed(2);
+    if (!xlmPrice) return '—';
+    if (from === 'XLM' && to === 'USDC') return (n * xlmPrice).toFixed(2);
+    if (from === 'USDC' && to === 'XLM') return (n / xlmPrice).toFixed(2);
+    if (from === 'XLM' && to === 'EURC' && eurcPrice) return ((n * xlmPrice) / eurcPrice).toFixed(2);
+    if (from === 'EURC' && to === 'XLM' && eurcPrice) return ((n * eurcPrice) / xlmPrice).toFixed(2);
+    if (from === 'USDC' && to === 'EURC' && eurcPrice) return (n / eurcPrice).toFixed(2);
+    if (from === 'EURC' && to === 'USDC' && eurcPrice) return (n * eurcPrice).toFixed(2);
+    return n.toFixed(2);
+  };
 
   return (
     <div className="w-full">
@@ -154,11 +193,16 @@ const Dashboard = () => {
         <div className="text-center pt-2 pb-1 space-y-1">
           <span className="text-xs text-[#8E9893] font-medium tracking-wide">Total balance</span>
           <div className="text-4xl font-black text-white font-mono tracking-tight">
-            ${usdValue} <span className="text-xs font-normal text-[#8E9893]">USD</span>
+            {totalPortfolioUsd}{' '}
+            {xlmUsdNumeric !== null && <span className="text-xs font-normal text-[#8E9893]">USD</span>}
           </div>
           <div className="flex items-center justify-center space-x-1.5 text-xs">
             <span className="text-[#8E9893] font-mono">{rawXlm.toLocaleString()} XLM</span>
-            <span className="text-[#B9F046] font-bold">&bull; +3.56%</span>
+            {xlmChange && (
+              <span className={`font-bold ${xlmIsPositive ? 'text-[#B9F046]' : 'text-red-400'}`}>
+                &bull; {xlmChange}
+              </span>
+            )}
           </div>
 
           {/* Glowing Mini Sparkline underneath */}
@@ -245,10 +289,14 @@ const Dashboard = () => {
             </div>
             <div>
               <span className="text-xs font-bold text-white block">25 AI Micro-Bots Active</span>
-              <span className="text-[10px] text-[#8E9893]">Stellar Base Fee: 100 Stroops (~0.00001 XLM)</span>
+              <span className="text-[10px] text-[#8E9893]">
+                Stellar Base Fee: {currentBaseFee} Stroops (~{(currentBaseFee / 10000000).toFixed(5)} XLM)
+              </span>
             </div>
           </div>
-          <span className="text-xs font-mono font-bold text-[#B9F046]">{analytics.averageConfidence}%</span>
+          <span className="text-xs font-mono font-bold text-[#B9F046]">
+            {analytics.averageConfidence > 0 ? `${analytics.averageConfidence}%` : 'LIVE'}
+          </span>
         </div>
 
         {/* Segmented Tab Bar */}
@@ -282,12 +330,16 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <span className="font-bold text-sm text-white block">Stellar Lumens</span>
-                  <span className="text-xs text-[#8E9893] font-mono">XLM &bull; $0.125</span>
+                  <span className="text-xs text-[#8E9893] font-mono">
+                    XLM &bull; {xlmPrice ? `$${xlmPrice.toFixed(4)}` : 'Live Horizon'}
+                  </span>
                 </div>
               </div>
               <div className="text-right">
                 <span className="font-mono font-bold text-sm text-white block">{rawXlm.toLocaleString()} XLM</span>
-                <span className="text-xs text-[#B9F046] font-semibold">+0.23%</span>
+                <span className={`text-xs font-semibold ${xlmIsPositive ? 'text-[#B9F046]' : 'text-red-400'}`}>
+                  {xlmChange || 'Native'}
+                </span>
               </div>
             </div>
 
@@ -303,8 +355,12 @@ const Dashboard = () => {
                 </div>
               </div>
               <div className="text-right">
-                <span className="font-mono font-bold text-sm text-white block">2,500.00 USDC</span>
-                <span className="text-xs text-gray-400 font-semibold">0.00%</span>
+                <span className="font-mono font-bold text-sm text-white block">
+                  {rawUsdc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC
+                </span>
+                <span className="text-xs text-gray-400 font-semibold">
+                  {rawUsdc > 0 ? 'Trustline Active' : 'No Trustline'}
+                </span>
               </div>
             </div>
 
@@ -316,12 +372,18 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <span className="font-bold text-sm text-white block">Euro Coin</span>
-                  <span className="text-xs text-[#8E9893] font-mono">EURC &bull; $1.08</span>
+                  <span className="text-xs text-[#8E9893] font-mono">
+                    EURC &bull; {eurcPrice ? `$${eurcPrice.toFixed(2)}` : 'Stellar Anchor'}
+                  </span>
                 </div>
               </div>
               <div className="text-right">
-                <span className="font-mono font-bold text-sm text-white block">500.00 EURC</span>
-                <span className="text-xs text-[#B9F046] font-semibold">+0.15%</span>
+                <span className="font-mono font-bold text-sm text-white block">
+                  {rawEurc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EURC
+                </span>
+                <span className="text-xs text-gray-400 font-semibold">
+                  {rawEurc > 0 ? 'Trustline Active' : 'No Trustline'}
+                </span>
               </div>
             </div>
           </div>
@@ -396,7 +458,7 @@ const Dashboard = () => {
               {/* SDEX Live Rate pill */}
               <div className="text-center mb-5">
                 <span className="text-xs text-[#8E9893] font-mono bg-[#141916] px-3 py-1 rounded-full border border-white/5">
-                  1 {convertFrom} ≈ {convertFrom === 'XLM' ? '0.1250 USDC' : '8.00 XLM'}
+                  1 {convertFrom} ≈ {computeEstimatedSwap('1', convertFrom, convertTo)} {convertTo}
                 </span>
               </div>
 
@@ -404,7 +466,9 @@ const Dashboard = () => {
               <div className="p-4 rounded-2xl bg-[#141916] border border-white/[0.06] mb-3">
                 <div className="flex justify-between items-center text-xs text-[#8E9893] mb-1">
                   <span>From</span>
-                  <span>Balance: {rawXlm.toLocaleString()} {convertFrom}</span>
+                  <span>
+                    Balance: {(convertFrom === 'XLM' ? rawXlm : convertFrom === 'USDC' ? rawUsdc : rawEurc).toLocaleString()} {convertFrom}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <div className="flex items-center space-x-2">
@@ -460,7 +524,7 @@ const Dashboard = () => {
                     </select>
                   </div>
                   <div className="text-2xl font-black text-[#B9F046] font-mono">
-                    {(parseFloat(keypadAmount || 0) * (convertFrom === 'XLM' ? 0.125 : 8)).toFixed(2)}
+                    {computeEstimatedSwap(keypadAmount, convertFrom, convertTo)}
                   </div>
                 </div>
               </div>
@@ -529,15 +593,17 @@ const Dashboard = () => {
             <div className="grid grid-cols-12 gap-4 items-center">
               {/* Left stats */}
               <div className="col-span-6 space-y-2">
-                <span className="text-xs text-[#8E9893] block">Current balance (USDT/XLM)</span>
+                <span className="text-xs text-[#8E9893] block">Current balance (Stellar Portfolio)</span>
                 <div className="text-4xl font-extrabold text-white tracking-tight font-mono">
-                  ${usdValue}
+                  {totalPortfolioUsd}
                 </div>
                 <div className="flex items-center space-x-2 text-xs">
-                  <span className="px-2 py-0.5 rounded-full bg-[#B9F046]/15 text-[#B9F046] font-bold font-mono">
-                    ▲ 0.23% (1d)
-                  </span>
-                  <span className="text-[#8E9893] font-mono">+{rawXlm.toLocaleString()} XLM</span>
+                  {xlmChange && (
+                    <span className={`px-2 py-0.5 rounded-full font-bold font-mono ${xlmIsPositive ? 'bg-[#B9F046]/15 text-[#B9F046]' : 'bg-red-500/15 text-red-400'}`}>
+                      {xlmIsPositive ? '▲' : '▼'} {xlmChange} (24h)
+                    </span>
+                  )}
+                  <span className="text-[#8E9893] font-mono">{rawXlm.toLocaleString()} XLM</span>
                 </div>
               </div>
 
@@ -586,14 +652,18 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <span className="font-bold text-sm text-white block">Stellar</span>
-                  <span className="text-xs text-[#8E9893]">XLM &bull; $0.125</span>
+                  <span className="text-xs text-[#8E9893]">
+                    XLM &bull; {xlmPrice ? `$${xlmPrice.toFixed(4)}` : 'Live Horizon'}
+                  </span>
                 </div>
               </div>
 
               {/* Holdings */}
               <div className="text-right w-36">
                 <span className="font-mono font-bold text-sm text-white block">{rawXlm.toLocaleString()}</span>
-                <span className="text-[11px] text-[#B9F046] font-semibold">▲ 0.23%</span>
+                <span className={`text-[11px] font-semibold ${xlmIsPositive ? 'text-[#B9F046]' : 'text-red-400'}`}>
+                  {xlmChange || 'Native'}
+                </span>
               </div>
 
               {/* Sparkline Curve */}
@@ -604,7 +674,7 @@ const Dashboard = () => {
               </div>
 
               <div className="w-28 text-right">
-                <span className="text-xs font-mono text-white">${usdValue}</span>
+                <span className="text-xs font-mono text-white">{xlmUsdFormatted}</span>
               </div>
             </div>
 
@@ -621,8 +691,12 @@ const Dashboard = () => {
               </div>
 
               <div className="text-right w-36">
-                <span className="font-mono font-bold text-sm text-white block">2,500.00</span>
-                <span className="text-[11px] text-[#8E9893] font-semibold">0.00%</span>
+                <span className="font-mono font-bold text-sm text-white block">
+                  {rawUsdc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className="text-[11px] text-[#8E9893] font-semibold">
+                  {rawUsdc > 0 ? 'Active' : '0 Balance'}
+                </span>
               </div>
 
               <div className="w-28 flex justify-center">
@@ -632,7 +706,7 @@ const Dashboard = () => {
               </div>
 
               <div className="w-28 text-right">
-                <span className="text-xs font-mono text-white">$2,500.00</span>
+                <span className="text-xs font-mono text-white">{usdcUsdFormatted}</span>
               </div>
             </div>
 
@@ -795,15 +869,15 @@ const Dashboard = () => {
                 </div>
 
                 <div className="text-xl font-bold font-mono text-white">
-                  {(parseFloat(swapForm.amount || 0) * (swapForm.fromAsset === 'XLM' ? 0.125 : 8)).toFixed(2)}
+                  {computeEstimatedSwap(swapForm.amount, swapForm.fromAsset, swapForm.toAsset)}
                 </div>
               </div>
             </div>
 
             {/* Fee & Rate Summary (Cryptfy style) */}
             <div className="text-xs text-[#8E9893] flex justify-between px-1">
-              <span>1 {swapForm.fromAsset} ≈ {swapForm.fromAsset === 'XLM' ? '0.125 USDC' : '8 XLM'}</span>
-              <span className="text-white font-mono font-semibold">FEE: 100 Stroops (~$0.00001)</span>
+              <span>1 {swapForm.fromAsset} ≈ {computeEstimatedSwap('1', swapForm.fromAsset, swapForm.toAsset)} {swapForm.toAsset}</span>
+              <span className="text-white font-mono font-semibold">FEE: {currentBaseFee} Stroops</span>
             </div>
 
             {/* Confirm Button */}

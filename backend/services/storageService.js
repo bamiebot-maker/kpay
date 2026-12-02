@@ -25,7 +25,7 @@ class StorageService {
                 cancelledIntents: 0,
                 totalVolumeXLM: 0,
                 totalVolumeUSD: 0,
-                averageConfidence: 90,
+                averageConfidence: 0,
                 stroopsSaved: '0 Stroops'
             }
         };
@@ -100,7 +100,7 @@ class StorageService {
         const withSwarm = all.filter(i => i.swarmAnalysis && i.swarmAnalysis.confidence);
         const avg = withSwarm.length > 0 
             ? Math.round(withSwarm.reduce((sum, i) => sum + i.swarmAnalysis.confidence, 0) / withSwarm.length) 
-            : 90;
+            : 0;
         
         this.data.analytics.averageConfidence = avg;
         return this.data.analytics;
