@@ -344,11 +344,11 @@ const Landing = ({ onOpenWalletModal }) => {
                 </div>
 
                 <button
-                  onClick={handleConnectInstantSandbox}
+                  onClick={onOpenWalletModal}
                   className="mt-4 w-full py-2.5 rounded-lg bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] font-extrabold text-xs transition-all flex items-center justify-center space-x-1.5 shadow-sm"
                 >
-                  <Sparkles className="w-3.5 h-3.5 fill-current" />
-                  <span>Execute This in Sandbox</span>
+                  <Wallet className="w-3.5 h-3.5" />
+                  <span>Connect Wallet to Execute</span>
                 </button>
               </div>
             </div>
