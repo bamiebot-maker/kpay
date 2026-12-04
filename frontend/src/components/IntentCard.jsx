@@ -1,7 +1,7 @@
 import React from 'react';
 import SwarmConfidenceIndicator from './SwarmConfidenceIndicator';
 import { ExternalLink, CheckCircle2, Clock, XCircle } from 'lucide-react';
-
+import CopyButton from './CopyButton';
 const IntentCard = ({ intent }) => {
   const getStatusBadge = (status) => {
     switch (status) {
@@ -87,6 +87,10 @@ const IntentCard = ({ intent }) => {
               <span className="font-mono text-gray-200 truncate block">
                 {formatStellarAddress(intent.receiver)}
               </span>
+              <CopyButton
+  value={intent.receiver}
+  className="mt-1 px-2 py-1 rounded-lg bg-[#161C18] border border-white/[0.08] text-xs text-[#8E9893] hover:text-white inline-flex items-center gap-1"
+/>
             </div>
             <div>
               <span className="text-[#8E9893] block text-[10px] uppercase font-bold">Fee Consumed</span>
@@ -108,6 +112,10 @@ const IntentCard = ({ intent }) => {
                 <span>Tx: {intent.transactionHash.slice(0, 10)}...{intent.transactionHash.slice(-6)}</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
+              <CopyButton
+  value={intent.transactionHash}
+  className="px-2 py-1 rounded-lg bg-[#161C18] border border-white/[0.08] text-xs text-[#8E9893] hover:text-white inline-flex items-center gap-1"
+/>
               {intent.onChain && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#B9F046]/15 text-[#B9F046] border border-[#B9F046]/30">
                   VERIFIED ON TESTNET{intent.operationType ? ` • ${intent.operationType.toUpperCase()}` : ''}

@@ -1,11 +1,12 @@
 import React, { useContext, useState } from 'react';
 import { AppContext } from '../contexts/AppContext';
-import { Sparkles, Bell, User, LogOut, Copy, Check, ExternalLink } from 'lucide-react';
+import { Sparkles, Bell, User, LogOut } from 'lucide-react';
+import CopyButton from './CopyButton';
 
 const Header = ({ onDisconnect, onConnect }) => {
   const { state, fundWithFriendbot } = useContext(AppContext);
   const [funding, setFunding] = useState(false);
-  const [copied, setCopied] = useState(false);
+  // const [copied, setCopied] = useState(false);
 
   const handleDisconnect = () => {
     if (window.confirm('Disconnect your Stellar wallet?')) {
@@ -29,13 +30,13 @@ const Header = ({ onDisconnect, onConnect }) => {
     }
   };
 
-  const copyAddress = () => {
-    if (state.user.address) {
-      navigator.clipboard.writeText(state.user.address);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
+  // const copyAddress = () => {
+  //   if (state.user.address) {
+  //     navigator.clipboard.writeText(state.user.address);
+  //     setCopied(true);
+  //     setTimeout(() => setCopied(false), 2000);
+  //   }
+  // };
 
   const formatAddress = (address) => {
     if (!address) return 'Not Connected';
@@ -60,15 +61,15 @@ const Header = ({ onDisconnect, onConnect }) => {
             {/* Connected Stellar Address Pill */}
             {state.isConnected && (
               <>
-                <button
-                  onClick={copyAddress}
-                  className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-[#161C18] border border-white/[0.08] hover:border-[#B9F046]/40 transition-all text-xs font-mono text-[#8E9893] hover:text-white"
-                  title="Click to copy Stellar Public Key"
-                >
-                  <span className="w-2 h-2 rounded-full bg-[#B9F046] inline-block animate-pulse"></span>
-                  <span>{formatAddress(state.user.address)}</span>
-                  {copied ? <Check className="w-3 h-3 text-[#B9F046]" /> : <Copy className="w-3 h-3 text-[#8E9893]" />}
-                </button>
+                <CopyButton
+  value={state.user.address}
+  className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-[#161C18] border border-white/[0.08] hover:border-[#B9F046]/40 transition-all text-xs font-mono text-[#8E9893] hover:text-white"
+  title="Click to copy Stellar Public Key"
+  iconOnly
+>
+  <span className="w-2 h-2 rounded-full bg-[#B9F046] inline-block animate-pulse"></span>
+  <span>{formatAddress(state.user.address)}</span>
+</CopyButton>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/[0.06] text-[#8E9893] uppercase">
                   {state.user.walletType || 'Stellar'}
                 </span>
