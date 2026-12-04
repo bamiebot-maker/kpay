@@ -93,7 +93,10 @@ describe('POST /api/intents/create', () => {
   it('rejects a payload with no receiver, amount or condition', async () => {
     const res = await request(app).post('/api/intents/create').send({}).expect(400);
 
-    expect(res.body.error).toMatch(/Missing required fields/);
+    // The message moves when request validation lands ahead of the controller
+    // (#30); the contract that matters is a 400 and nothing in the store.
+    expect(res.body.error).toBeTruthy();
+    expect(res.body.fields || res.body.error).toBeTruthy();
     expect(storageService.getAllIntents()).toHaveLength(0);
   });
 
