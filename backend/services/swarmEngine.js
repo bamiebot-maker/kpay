@@ -265,15 +265,38 @@ class SwarmEngine {
     }
     
     getSwarmStatus() {
+        const botSpecializations = this.microbots.reduce((acc, bot) => {
+            acc[bot.specialization] = (acc[bot.specialization] || 0) + 1;
+            return acc;
+        }, {});
+
         return {
             activeBots: this.microbots.length,
             confidenceThreshold: this.confidenceThreshold,
             ecosystem: 'Stellar & Soroban',
             lastAnalysis: this.lastRecommendation?.timestamp || null,
-            botSpecializations: this.microbots.reduce((acc, bot) => {
-                acc[bot.specialization] = (acc[bot.specialization] || 0) + 1;
-                return acc;
-            }, {})
+            botSpecializations,
+            // Per-bot telemetry for the Analytics screen (#26): one row per
+            // micro-bot with its weight and its latest vote, or null before the
+            // first analysis run. `distribution` is the same roster aggregated
+            // per specialization so a UI does not have to count rows itself.
+            bots: this.microbots.map((bot) => ({
+                id: bot.id,
+                specialization: bot.specialization,
+                weight: bot.weight,
+                lastVote: bot.lastVote
+                    ? {
+                        recommend: bot.lastVote.recommend,
+                        confidence: bot.lastVote.confidence,
+                        reason: bot.lastVote.reason,
+                    }
+                    : null,
+            })),
+            distribution: Object.entries(botSpecializations).map(([specialization, count]) => ({
+                specialization,
+                count,
+                share: Math.round((count / this.microbots.length) * 100),
+            })),
         };
     }
 }
