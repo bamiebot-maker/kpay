@@ -67,7 +67,7 @@ const initialState = {
   }
 };
 
-function appReducer(state, action) {
+export function appReducer(state, action) {
   switch (action.type) {
     case 'SET_USER':
       return {
