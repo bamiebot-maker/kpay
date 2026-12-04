@@ -2,6 +2,7 @@
 
 > **Declare your intent. Let the 25-bot Swarm execute on Stellar with 5-second finality and sub-penny fees.**
 
+[![CI](https://github.com/bamiebot-maker/kpay/actions/workflows/ci.yml/badge.svg)](https://github.com/bamiebot-maker/kpay/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Ecosystem: Stellar](https://img.shields.io/badge/Ecosystem-Stellar%20%26%20Soroban-blue.svg)](https://stellar.org)
 [![Network: Testnet](https://img.shields.io/badge/Network-Stellar%20Testnet-green.svg)](https://stellar.expert/explorer/testnet)
@@ -142,6 +143,25 @@ KPay features a **LiquidFlow Mobile-First UI**:
 | `GET` | `/api/swarm/status` | Micro-bot roster & status breakdown |
 
 ---
+
+## 🧪 Running Tests Locally
+
+Run the full verification suite before submitting a Pull Request:
+
+```bash
+# 1. Automated Stellar Migration & QA Audit
+node test/stellar-qa-audit.cjs
+
+# 2. Backend Stellar & Horizon Integration Tests
+node backend/test-stellar.js
+
+# 3. Frontend & Backend npm Test Suites
+npm test --prefix frontend
+npm test --prefix backend
+
+# 4. Soroban Smart Contract Unit Tests
+cd contracts/soroban_kpay && cargo test
+```
 
 ## 📄 License
 MIT License. Built for the Stellar Ecosystem Hackathon.
