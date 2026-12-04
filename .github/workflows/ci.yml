@@ -36,6 +36,9 @@ jobs:
       - name: Run Backend & Swarm Test Suite
         run: node backend/test-stellar.js
 
+      - name: Run Backend API Integration Tests
+        run: cd backend && npm run test:api
+
       - name: Build Frontend Application
         run: npm run build --prefix frontend
 
