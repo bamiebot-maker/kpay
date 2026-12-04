@@ -1,10 +1,51 @@
-import React, { useContext } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { AppContext } from '../contexts/AppContext';
 import { Cpu, ShieldCheck, Zap, Coins, TrendingUp } from 'lucide-react';
+
+// Labels for the micro-bot specializations the swarm engine reports (#26).
+const SWARM_LABELS = {
+  stellar_fee_stats: 'Stellar Fee & Surge Pricing Bots',
+  ledger_congestion: 'Ledger Congestion & Mempool Capacity',
+  sdex_liquidity_flow: 'SDEX Path Payment Liquidity',
+  soroban_compute_meter: 'Soroban WASM Instruction Meters',
+  temporal_patterns: 'Temporal Execution Probability',
+};
+
+// Documented 6/5/5/5/4 roster. Used while the backend has not answered and on
+// static Firebase Hosting, where /api/swarm/status is not served at all.
+const FALLBACK_DISTRIBUTION = [
+  { specialization: 'stellar_fee_stats', count: 6, share: 24 },
+  { specialization: 'ledger_congestion', count: 5, share: 20 },
+  { specialization: 'sdex_liquidity_flow', count: 5, share: 20 },
+  { specialization: 'soroban_compute_meter', count: 5, share: 20 },
+  { specialization: 'temporal_patterns', count: 4, share: 16 },
+];
 
 const Analytics = () => {
   const { state } = useContext(AppContext);
   const { analytics, networkStats } = state;
+  const [swarmStatus, setSwarmStatus] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/swarm/status', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const status = payload && payload.status;
+        if (!cancelled && status && Array.isArray(status.distribution) && status.distribution.length > 0) {
+          setSwarmStatus(status);
+        }
+      })
+      .catch(() => {
+        // No backend (static hosting): the documented roster below stays on screen.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const distribution = (swarmStatus && swarmStatus.distribution) || FALLBACK_DISTRIBUTION;
+  const activeBots = (swarmStatus && swarmStatus.activeBots) || 25;
 
   return (
     <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto pb-12">
@@ -52,7 +93,7 @@ const Analytics = () => {
             <div className="text-[11px] text-[#8E9893] mt-0.5">Average Finality</div>
           </div>
           <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] text-center">
-            <div className="text-xl font-bold text-[#B9F046] font-mono">25</div>
+            <div className="text-xl font-bold text-[#B9F046] font-mono">{activeBots}</div>
             <div className="text-[11px] text-[#8E9893] mt-0.5">Active Swarm Bots</div>
           </div>
           <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.04] text-center">
@@ -69,29 +110,25 @@ const Analytics = () => {
         <h3 className="text-base sm:text-lg font-bold text-white mb-3 flex items-center space-x-2">
           <Cpu className="w-5 h-5 text-[#B9F046]" />
           <span>Micro-Bot Specialization Distribution</span>
+          <span className="text-[10px] font-mono font-normal text-[#8E9893] border border-white/[0.08] rounded-full px-2 py-0.5">
+            {swarmStatus ? 'live' : 'documented roster'}
+          </span>
         </h3>
 
         <div className="space-y-2.5 text-xs sm:text-sm">
-          <div className="flex justify-between items-center bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
-            <span className="text-gray-300">Stellar Fee & Surge Pricing Bots</span>
-            <span className="text-[#B9F046] font-bold font-mono">6 bots (24%)</span>
-          </div>
-          <div className="flex justify-between items-center bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
-            <span className="text-gray-300">Ledger Congestion & Mempool Capacity</span>
-            <span className="text-[#B9F046] font-bold font-mono">5 bots (20%)</span>
-          </div>
-          <div className="flex justify-between items-center bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
-            <span className="text-gray-300">SDEX Path Payment Liquidity</span>
-            <span className="text-[#B9F046] font-bold font-mono">5 bots (20%)</span>
-          </div>
-          <div className="flex justify-between items-center bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
-            <span className="text-gray-300">Soroban WASM Instruction Meters</span>
-            <span className="text-[#B9F046] font-bold font-mono">5 bots (20%)</span>
-          </div>
-          <div className="flex justify-between items-center bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
-            <span className="text-gray-300">Temporal Execution Probability</span>
-            <span className="text-[#B9F046] font-bold font-mono">4 bots (16%)</span>
-          </div>
+          {distribution.map((row) => (
+            <div
+              key={row.specialization}
+              className="flex justify-between items-center bg-[#101412] p-3 rounded-xl border border-white/[0.04]"
+            >
+              <span className="text-gray-300">
+                {SWARM_LABELS[row.specialization] || row.specialization}
+              </span>
+              <span className="text-[#B9F046] font-bold font-mono">
+                {row.count} bots ({row.share}%)
+              </span>
+            </div>
+          ))}
         </div>
       </div>
     </div>
