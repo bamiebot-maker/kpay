@@ -140,6 +140,11 @@ KPay features a **LiquidFlow Mobile-First UI**:
 | `POST` | `/api/intents/cancel/:id` | Cancel a pending intent |
 | `GET` | `/api/intents/analytics/overview` | Fetch analytics & live Stellar fee statistics |
 | `GET` | `/api/swarm/status` | Micro-bot roster & status breakdown |
+| `GET` | `/api/agent/tools` | MCP/LLM tool declarations |
+| `POST` | `/api/agent/execute-tool` | Run one declared agent tool |
+| `GET` | `/api/docs` | This list as an OpenAPI 3.0 document |
+
+The full schema lives in [docs/openapi.yaml](docs/openapi.yaml) and is served as JSON at `/api/docs`, so a client can generate a typed SDK instead of reading this table.
 
 ---
 

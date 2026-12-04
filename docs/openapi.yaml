@@ -1,0 +1,308 @@
+openapi: 3.0.3
+info:
+  title: KPay Backend API
+  version: 2.0.0
+  description: |
+    Stellar payment intents, the 25-bot swarm recommendation engine, and the
+    MCP/agent tool surface. All amounts are strings so stroops and decimal
+    amounts survive JSON without floating point rounding.
+  contact:
+    name: KPay
+    url: https://github.com/bamiebot-maker/kpay
+servers:
+  - url: http://localhost:3005
+    description: Local development
+tags:
+  - name: health
+  - name: intents
+  - name: swarm
+  - name: agent
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: Internal server error
+    Health:
+      type: object
+      properties:
+        status: { type: string, example: OK }
+        timestamp: { type: string, format: date-time }
+        service: { type: string, example: KPay Backend (Stellar Ecosystem) }
+        network: { type: string, example: Stellar Testnet }
+        horizonUrl: { type: string, format: uri }
+        version: { type: string, example: 2.0.0 }
+    Intent:
+      type: object
+      properties:
+        id: { type: string, example: kpay-1796346791418 }
+        receiver: { type: string, description: Stellar G... address }
+        amount: { type: string, example: "10.5" }
+        token: { type: string, enum: [XLM, USDC, EURC] }
+        destToken: { type: string, enum: [XLM, USDC, EURC] }
+        conditionType: { type: string, enum: [time, fee, manual] }
+        conditionValue: { type: string }
+        status: { type: string, enum: [pending, executed, cancelled, failed] }
+        txHash: { type: string, nullable: true }
+    SwarmVote:
+      type: object
+      properties:
+        botId: { type: integer }
+        specialization: { type: string }
+        vote: { type: boolean }
+        confidence: { type: number, format: float }
+        reason: { type: string }
+        weight: { type: number, format: float }
+    SwarmStatus:
+      type: object
+      properties:
+        activeBots: { type: integer, example: 25 }
+        confidenceThreshold: { type: number, example: 75 }
+        ecosystem: { type: string, example: Stellar & Soroban }
+        lastAnalysis: { type: string, format: date-time, nullable: true }
+        botSpecializations:
+          type: object
+          additionalProperties: { type: integer }
+    SwarmRecommendation:
+      type: object
+      properties:
+        recommendation: { type: string, enum: [execute, wait] }
+        confidence: { type: number, format: float }
+        reasoning: { type: string, array: false }
+        votes: { type: array, items: { $ref: '#/components/schemas/SwarmVote' } }
+  responses:
+    BadRequest:
+      description: The request body or parameters are invalid.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: The requested intent or task does not exist.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServerError:
+      description: Unexpected failure while talking to Horizon or Soroban.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+paths:
+  /api/health:
+    get:
+      tags: [health]
+      summary: Service health and Stellar network status
+      responses:
+        '200':
+          description: The service is up.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /api/intents/create:
+    post:
+      tags: [intents]
+      summary: Record a payment intent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [receiver, amount, conditionType]
+              properties:
+                receiver: { type: string }
+                amount: { type: string }
+                token: { type: string, enum: [XLM, USDC, EURC] }
+                destToken: { type: string, enum: [XLM, USDC, EURC] }
+                conditionType: { type: string, enum: [time, fee, manual] }
+                conditionValue: { type: string }
+      responses:
+        '200':
+          description: The stored intent and its swarm analysis.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  intent: { $ref: '#/components/schemas/Intent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/intents/execute/{id}:
+    post:
+      tags: [intents]
+      summary: Execute an intent on Stellar
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The executed intent with its transaction hash.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/intents/cancel/{id}:
+    post:
+      tags: [intents]
+      summary: Cancel a pending intent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The cancelled intent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Intent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/intents/user:
+    get:
+      tags: [intents]
+      summary: List intents for the authenticated user
+      responses:
+        '200':
+          description: The user's intents.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Intent' }
+  /api/intents/user/{address}:
+    get:
+      tags: [intents]
+      summary: List intents for a Stellar address
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The address's intents.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Intent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/intents/analytics/overview:
+    get:
+      tags: [intents]
+      summary: Aggregate intent counts and volume
+      responses:
+        '200':
+          description: Totals across every recorded intent.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalIntents: { type: integer }
+                  executedIntents: { type: integer }
+                  totalVolume: { type: string }
+  /api/intents/friendbot/{address}:
+    get:
+      tags: [intents]
+      summary: Fund a testnet account through Friendbot
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Friendbot's response.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/swarm/status:
+    get:
+      tags: [swarm]
+      summary: Roster, threshold and last analysis of the 25 micro-bots
+      responses:
+        '200':
+          description: The swarm's current state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  status: { $ref: '#/components/schemas/SwarmStatus' }
+  /api/swarm/recommendation:
+    get:
+      tags: [swarm]
+      summary: Ask the swarm about a candidate intent
+      parameters:
+        - name: intentData
+          in: query
+          required: false
+          description: JSON-encoded intent draft.
+          schema: { type: string }
+      responses:
+        '200':
+          description: The aggregated recommendation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SwarmRecommendation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/agent/tools:
+    get:
+      tags: [agent]
+      summary: MCP tool declarations for LLM agents
+      responses:
+        '200':
+          description: The tool catalogue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  description: { type: string }
+                  version: { type: string }
+                  tools: { type: array, items: { type: object, additionalProperties: true } }
+  /api/agent/execute-tool:
+    post:
+      tags: [agent]
+      summary: Run one declared agent tool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toolName]
+              properties:
+                toolName:
+                  type: string
+                  enum: [get_stellar_fee_stats, get_swarm_recommendation, create_stellar_intent]
+                args: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The tool's result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/ServerError' }
+  /api/docs:
+    get:
+      tags: [health]
+      summary: This OpenAPI document
+      responses:
+        '200':
+          description: The OpenAPI 3.0 document as JSON.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
