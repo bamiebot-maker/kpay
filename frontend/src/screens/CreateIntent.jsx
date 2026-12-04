@@ -10,6 +10,7 @@ import {
   Coins
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
+import { validateStellarAddress, checkRecipientAccount } from '../utils/stellarAddress';
 
 const CreateIntent = () => {
   const { createIntent } = useContext(AppContext);
@@ -37,6 +38,24 @@ const CreateIntent = () => {
   });
 
   const [isCreating, setIsCreating] = useState(false);
+  const [recipientCheck, setRecipientCheck] = useState({ funded: null, message: '' });
+  const recipientValidation = validateStellarAddress(formData.receiver);
+
+  // Live checksum feedback comes from validateStellarAddress; the Horizon probe
+  // only runs for an address that already has a valid StrKey (#37).
+  useEffect(() => {
+    if (!recipientValidation.valid) {
+      setRecipientCheck({ funded: null, message: '' });
+      return undefined;
+    }
+    let cancelled = false;
+    checkRecipientAccount(formData.receiver).then((check) => {
+      if (!cancelled) setRecipientCheck(check);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.receiver, recipientValidation.valid]);
 
   // Update path payment preview when assets change and amount is entered
   useEffect(() => {
@@ -88,8 +107,8 @@ const CreateIntent = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.receiver || !formData.receiver.startsWith('G')) {
-      alert('Please enter a valid Stellar Public Key starting with "G" (or select a preset)');
+    if (!validateStellarAddress(formData.receiver).valid) {
+      alert('Please enter a valid Stellar public key: 56 characters starting with G whose checksum matches.');
       return;
     }
 
@@ -152,6 +171,23 @@ const CreateIntent = () => {
             className="w-full px-4 py-3 bg-[#101412] border border-white/[0.08] rounded-2xl text-white font-mono text-xs sm:text-sm focus:border-[#B9F046] focus:ring-1 focus:ring-[#B9F046] outline-none transition-all"
             required
           />
+          {recipientValidation.status === 'invalid' && (
+            <p className="mt-1.5 text-[11px] text-red-400">{recipientValidation.message}</p>
+          )}
+          {recipientValidation.valid && (
+            <p className="mt-1.5 text-[11px] text-[#B9F046] flex items-center space-x-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>
+                Valid Stellar address (checksum verified)
+                {recipientCheck.funded === false
+                  ? ' - account not funded yet, so the payment uses a Claimable Balance Escrow'
+                  : ''}
+              </span>
+            </p>
+          )}
+          {recipientValidation.valid && recipientCheck.funded === null && recipientCheck.message && (
+            <p className="mt-1 text-[11px] text-[#8E9893]">{recipientCheck.message}</p>
+          )}
         </div>
 
         {/* Cross-Asset SDEX Path Payment Toggle */}
@@ -344,7 +380,7 @@ const CreateIntent = () => {
         {/* Submit */}
         <button
           type="submit"
-          disabled={isCreating || !swarmAnalysis?.recommended}
+          disabled={isCreating || !swarmAnalysis?.recommended || !recipientValidation.valid}
           className="w-full py-4 rounded-2xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] font-black text-base shadow-xl shadow-[#B9F046]/25 transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
         >
           {isCreating ? (
