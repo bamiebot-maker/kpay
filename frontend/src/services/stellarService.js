@@ -1,4 +1,5 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
+import { createMarketCache, impliedXlmUsd, resolveMarketQuote } from './marketPrice.js';
 import albedo from '@albedo-link/intent';
 import {
   isConnected as isFreighterConnected,
@@ -18,6 +19,7 @@ const TESTNET_ASSETS = {
 class StellarService {
   constructor() {
     this.horizonUrl = 'https://horizon-testnet.stellar.org';
+    this.marketCache = createMarketCache();
     this.server = new StellarSdk.Horizon.Server(this.horizonUrl);
     this.networkPassphrase = StellarSdk.Networks.TESTNET;
     this.walletType = null; // 'freighter' | 'testnet_keypair'
@@ -423,35 +425,24 @@ class StellarService {
   }
 
   // Fetch real-time market prices & 24h change (CoinGecko public API)
-  async getMarketData() {
+  async getMarketData({ force = false } = {}) {
+    return resolveMarketQuote({
+      cache: this.marketCache,
+      force,
+      getSdexImplied: () => this.getSdexImpliedPrice()
+    });
+  }
+
+  // XLM price implied by the SDEX path that pays 10 USDC: how many XLM the order
+  // book asks for one USDC.
+  async getSdexImpliedPrice() {
     try {
-      const res = await fetch(
-        'https://api.coingecko.com/api/v3/simple/price?ids=stellar,usd-coin,euro-coin&vs_currencies=usd&include_24hr_change=true'
-      );
-      if (res.ok) {
-        const data = await res.json();
-        return {
-          success: true,
-          xlmUsd: data.stellar?.usd ?? null,
-          xlmChange24h: data.stellar?.usd_24h_change ?? null,
-          usdcUsd: data['usd-coin']?.usd ?? 1.0,
-          usdcChange24h: data['usd-coin']?.usd_24h_change ?? 0,
-          eurcUsd: data['euro-coin']?.usd ?? null,
-          eurcChange24h: data['euro-coin']?.usd_24h_change ?? null,
-          updatedAt: new Date().toISOString()
-        };
-      }
-    } catch (e) {}
-    return {
-      success: false,
-      xlmUsd: null,
-      xlmChange24h: null,
-      usdcUsd: 1.0,
-      usdcChange24h: null,
-      eurcUsd: null,
-      eurcChange24h: null,
-      updatedAt: null
-    };
+      const path = await this.findPaymentPaths('XLM', 'USDC', '10');
+      if (!path?.success) return null;
+      return impliedXlmUsd(path.estimatedRate);
+    } catch (e) {
+      return null;
+    }
   }
 
   // Query live SDEX orderbook paths on Stellar Horizon
