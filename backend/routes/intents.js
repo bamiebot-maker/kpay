@@ -2,12 +2,16 @@ const express = require('express');
 const router = express.Router();
 const intentController = require('../controllers/intentController');
 const stellarService = require('../services/stellarService');
+const {
+    validateCreateIntentBody,
+    validateExecuteIntentBody,
+} = require('../middleware/validateBody');
 
 // Create new payment intent
-router.post('/create', (req, res) => intentController.createIntent(req, res));
+router.post('/create', validateCreateIntentBody, (req, res) => intentController.createIntent(req, res));
 
 // Execute existing intent
-router.post('/execute/:id', (req, res) => intentController.executeIntent(req, res));
+router.post('/execute/:id', validateExecuteIntentBody, (req, res) => intentController.executeIntent(req, res));
 
 // Cancel existing intent
 router.post('/cancel/:id', (req, res) => intentController.cancelIntent(req, res));
