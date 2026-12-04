@@ -92,3 +92,14 @@ KPay participates in open-source sprint programs (including Drips Wave). During 
 ## 💬 Community & Help
 
 If you have questions, need guidance on Stellar SDK / Soroban interactions, or want feedback on an implementation approach before writing code, feel free to open a Discussion or leave a comment on the respective issue. Maintainers review and respond within 24 hours.
+
+---
+
+## 🛠️ FAQ & Troubleshooting
+
+For detailed solutions to common local development issues, see [docs/troubleshooting.md](docs/troubleshooting.md):
+
+- **Freighter Testnet Toggle:** Switch Freighter from **Mainnet** to **Testnet** in the extension header and reload `http://localhost:5173`.
+- **Friendbot Rate Limits (`429`):** Reuse an existing Testnet keypair via the UI's **1-Click Instant Testnet Keypair Sandbox** or wait 60 seconds between Friendbot requests.
+- **Windows `ed25519-dalek` Cargo Lock:** Run `rustup target add wasm32-unknown-unknown` and `cargo update -p ed25519-dalek` inside `contracts/soroban_kpay`.
+- **Soroban WASM Build & Deploy:** Always compile first (`cargo build --target wasm32-unknown-unknown --release` inside `contracts/soroban_kpay`) before running `node scripts/deploy-soroban.mjs`.
