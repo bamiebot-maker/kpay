@@ -1,7 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.resolve(__dirname, '../data');
+// KPAY_DATA_DIR lets a caller (tests, a staging job, a container volume) point
+// the store somewhere other than the checkout. Without it the suite would write
+// into the real backend/data/kpay_store.json.
+const DATA_DIR = path.resolve(process.env.KPAY_DATA_DIR || path.join(__dirname, '../data'));
 const DATA_FILE = path.join(DATA_DIR, 'kpay_store.json');
 
 class StorageService {
