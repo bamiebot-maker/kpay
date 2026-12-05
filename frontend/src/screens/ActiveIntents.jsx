@@ -1,13 +1,70 @@
-import React, { useContext, useState } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
-import { Clock, Play, X, PlusCircle, ExternalLink, Sparkles } from 'lucide-react';
+import { Clock, Play, X, PlusCircle, Sparkles, SlidersHorizontal } from 'lucide-react';
+
+export const INTENT_FILTERS = [
+  {
+    id: 'all',
+    label: 'All',
+    matches: () => true
+  },
+  {
+    id: 'fee',
+    label: 'Fee-Gated',
+    matches: (intent) => intent?.conditionType === 'fee'
+  },
+  {
+    id: 'time',
+    label: 'Time-Locked',
+    matches: (intent) => intent?.conditionType === 'time'
+  },
+  {
+    id: 'sdex',
+    label: 'SDEX Swap',
+    matches: (intent) => Boolean(intent?.isPathPayment)
+  },
+  {
+    id: 'escrow',
+    label: 'Claimable Escrow',
+    matches: (intent) => Boolean(intent?.isClaimableBalance)
+  }
+];
+
+export const filterPendingIntents = (intents = [], filterId = 'all') => {
+  const activeCategory = INTENT_FILTERS.find((filter) => filter.id === filterId) || INTENT_FILTERS[0];
+  return intents.filter((intent) => activeCategory.matches(intent));
+};
+
+export const getIntentCategoryCounts = (intents = []) => {
+  return INTENT_FILTERS.reduce((counts, filter) => {
+    counts[filter.id] = intents.filter((intent) => filter.matches(intent)).length;
+    return counts;
+  }, {});
+};
 
 const ActiveIntents = () => {
   const { state, executeIntent, cancelIntent } = useContext(AppContext);
   const [processingId, setProcessingId] = useState(null);
+  const [selectedFilter, setSelectedFilter] = useState('all');
 
-  const activeIntents = state.recentIntents.filter(intent => intent.status === 'pending');
+  const activeIntents = useMemo(
+    () => (state.recentIntents || []).filter((intent) => intent.status === 'pending'),
+    [state.recentIntents]
+  );
+
+  const categoryCounts = useMemo(
+    () => getIntentCategoryCounts(activeIntents),
+    [activeIntents]
+  );
+
+  const filteredIntents = useMemo(
+    () => filterPendingIntents(activeIntents, selectedFilter),
+    [activeIntents, selectedFilter]
+  );
+
+  const activeFilterConfig =
+    INTENT_FILTERS.find((filter) => filter.id === selectedFilter) || INTENT_FILTERS[0];
 
   const handleExecute = async (intentId) => {
     if (window.confirm('Trigger immediate execution of this intent on Stellar?')) {
@@ -75,9 +132,46 @@ const ActiveIntents = () => {
         </Link>
       </div>
 
+      {/* Category Filter Pills */}
+      <div
+        role="tablist"
+        aria-label="Filter pending intents by trigger type"
+        className="flex items-center gap-2 overflow-x-auto scrollbar-none scroll-smooth pb-1 -mx-1 px-1"
+      >
+        {INTENT_FILTERS.map((filter) => {
+          const isSelected = selectedFilter === filter.id;
+          const count = categoryCounts[filter.id] ?? 0;
+          return (
+            <button
+              key={filter.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setSelectedFilter(filter.id)}
+              className={`flex-shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs transition-all border ${
+                isSelected
+                  ? 'bg-[#B9F046] text-[#090C0B] border-[#B9F046] font-extrabold shadow-md shadow-[#B9F046]/20'
+                  : 'bg-[#141916] text-[#8E9893] border-white/[0.06] hover:text-white hover:border-[#B9F046]/30 font-semibold'
+              }`}
+            >
+              <span>{filter.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold leading-none ${
+                  isSelected
+                    ? 'bg-[#090C0B]/15 text-[#090C0B]'
+                    : 'bg-[#1C231F] text-[#8E9893]'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Intents List */}
       <div className="space-y-3">
-        {activeIntents.map((intent) => {
+        {filteredIntents.map((intent) => {
           const isBusy = processingId === intent.id;
           return (
             <div
@@ -166,6 +260,25 @@ const ActiveIntents = () => {
               <PlusCircle className="w-3.5 h-3.5" />
               <span>Create Intent</span>
             </Link>
+          </div>
+        )}
+
+        {activeIntents.length > 0 && filteredIntents.length === 0 && (
+          <div className="p-8 rounded-3xl bg-[#141916] border border-white/[0.06] text-center text-[#8E9893]">
+            <SlidersHorizontal className="w-10 h-10 text-[#B9F046]/60 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-white">
+              No {activeFilterConfig.label} intents pending
+            </p>
+            <p className="text-xs text-[#8E9893] mt-1">
+              You have {activeIntents.length} pending {activeIntents.length === 1 ? 'intent' : 'intents'} in other categories.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSelectedFilter('all')}
+              className="mt-4 inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-[#B9F046]/15 hover:bg-[#B9F046]/25 text-[#B9F046] border border-[#B9F046]/30 text-xs font-bold transition-all"
+            >
+              <span>Show All Intents</span>
+            </button>
           </div>
         )}
       </div>
