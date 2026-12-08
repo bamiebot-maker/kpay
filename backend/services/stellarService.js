@@ -90,6 +90,102 @@ class StellarBackendService {
     }
 
     /**
+     * Compute a linear-interpolated percentile (0..100) on a numeric array.
+     */
+    computePercentile(values, percentile) {
+        if (!Array.isArray(values) || values.length === 0) return 0;
+        const sorted = [...values].sort((a, b) => a - b);
+        if (sorted.length === 1) return sorted[0];
+        const rank = (percentile / 100) * (sorted.length - 1);
+        const lower = Math.floor(rank);
+        const upper = Math.ceil(rank);
+        const weight = rank - lower;
+        return Math.round(sorted[lower] * (1 - weight) + sorted[upper] * weight);
+    }
+
+    /**
+     * Classify short-term fee trend comparing recent-half vs older-half average.
+     */
+    classifyFeeTrend(recentAvg, olderAvg) {
+        if (!olderAvg || olderAvg <= 0) {
+            return { trend: 'stable', feeDeltaPct: 0 };
+        }
+        const deltaPct = Number((((recentAvg - olderAvg) / olderAvg) * 100).toFixed(2));
+        if (deltaPct > 5) return { trend: 'rising', feeDeltaPct: deltaPct };
+        if (deltaPct < -5) return { trend: 'falling', feeDeltaPct: deltaPct };
+        return { trend: 'stable', feeDeltaPct: deltaPct };
+    }
+
+    /**
+     * Fetch the last N ledgers from Horizon and compute rolling fee percentiles
+     * (p10/p50/p90), average base fee, average operation count, and trend delta.
+     */
+    async getRecentLedgerFeeStats(limit = 10) {
+        const clampedLimit = Math.max(1, Math.min(200, parseInt(limit, 10) || 10));
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+            const res = await fetch(`${this.horizonUrl}/ledgers?order=desc&limit=${clampedLimit}`, {
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+
+            if (res.ok) {
+                const data = await res.json();
+                const records = data._embedded?.records || [];
+                if (records.length > 0) {
+                    const baseFees = records.map(r => parseInt(r.base_fee_in_stroops, 10) || 100);
+                    const opCounts = records.map(r => parseInt(r.operation_count, 10) || 0);
+
+                    const avgBaseFeeStroops = Number(
+                        (baseFees.reduce((sum, v) => sum + v, 0) / baseFees.length).toFixed(2)
+                    );
+                    const avgOperationCount = Number(
+                        (opCounts.reduce((sum, v) => sum + v, 0) / opCounts.length).toFixed(2)
+                    );
+
+                    const mid = Math.max(1, Math.floor(baseFees.length / 2));
+                    const recentHalf = baseFees.slice(0, mid);
+                    const olderHalf = baseFees.slice(mid);
+                    const recentAvg = recentHalf.reduce((s, v) => s + v, 0) / recentHalf.length;
+                    const olderAvg = olderHalf.length > 0
+                        ? olderHalf.reduce((s, v) => s + v, 0) / olderHalf.length
+                        : recentAvg;
+                    const { trend, feeDeltaPct } = this.classifyFeeTrend(recentAvg, olderAvg);
+
+                    return {
+                        ledgerCount: records.length,
+                        avgBaseFeeStroops,
+                        avgOperationCount,
+                        p10: this.computePercentile(baseFees, 10),
+                        p50: this.computePercentile(baseFees, 50),
+                        p90: this.computePercentile(baseFees, 90),
+                        trend,
+                        feeDeltaPct,
+                        latestSequence: records[0].sequence || 0
+                    };
+                }
+            }
+        } catch (error) {
+            // Fallback
+        }
+
+        return {
+            ledgerCount: 0,
+            avgBaseFeeStroops: 100,
+            avgOperationCount: 0,
+            p10: 100,
+            p50: 100,
+            p90: 100,
+            trend: 'stable',
+            feeDeltaPct: 0,
+            latestSequence: 0,
+            fallback: true
+        };
+    }
+
+    /**
      * Fetch Stellar account balance from Horizon
      */
     async getAccountBalance(publicKey) {
