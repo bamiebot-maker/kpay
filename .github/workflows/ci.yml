@@ -33,6 +33,9 @@ jobs:
       - name: Run Stellar QA & Migration Audit
         run: node test/stellar-qa-audit.cjs
 
+      - name: Run Deploy Script Verification Tests
+        run: node --test test/deploy-soroban.test.mjs
+
       - name: Run Backend & Swarm Test Suite
         run: node backend/test-stellar.js
 
@@ -57,3 +60,11 @@ jobs:
 
       - name: Build Soroban WASM Artifact
         run: cargo build --manifest-path contracts/soroban_kpay/Cargo.toml --target wasm32-unknown-unknown --release
+
+      - name: Set up Node.js for Deploy Dry-Run
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Verify Soroban Deploy Script (--dry-run)
+        run: node scripts/deploy-soroban.mjs --dry-run
