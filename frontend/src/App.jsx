@@ -9,7 +9,9 @@ import History from './screens/History';
 import Analytics from './screens/Analytics';
 import Profile from './screens/Profile';
 import BottomNav from './components/BottomNav';
+import ErrorBoundary from './components/ErrorBoundary';
 import Header from './components/Header';
+import OfflineBanner from './components/OfflineBanner';
 import Sidebar from './components/Sidebar';
 import WalletModal from './components/WalletModal';
 import './App.css';
@@ -50,6 +52,8 @@ function AppShell({ onDisconnect, onConnect }) {
 function AppRoutes() {
   const {
     state,
+    isOnline,
+    horizonReachable,
     isWalletModalOpen,
     openWalletModal,
     closeWalletModal,
@@ -82,6 +86,7 @@ function AppRoutes() {
 
   return (
     <>
+      <OfflineBanner isOnline={isOnline} horizonReachable={horizonReachable} />
       <Routes>
         <Route
           path="/"
@@ -116,11 +121,13 @@ function AppRoutes() {
 
 function App() {
   return (
-    <AppProvider>
-      <Router>
-        <AppRoutes />
-      </Router>
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <Router>
+          <AppRoutes />
+        </Router>
+      </AppProvider>
+    </ErrorBoundary>
   );
 }
 
