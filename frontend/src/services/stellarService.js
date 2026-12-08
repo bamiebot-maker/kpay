@@ -7,6 +7,13 @@ import {
   getNetworkDetails as getFreighterNetworkDetails,
   signTransaction as signFreighterTx
 } from '@stellar/freighter-api';
+import {
+  DEFAULT_SOROBAN_RPC_URL,
+  rawSorobanRpcCall,
+  decodeScValSafely,
+  extractReturnValueSafely,
+  pollSorobanTransaction
+} from './sorobanRpcReceipt';
 
 // Well-known Stellar Testnet USDC issuer (Circle / Stellar Development Foundation testnet faucet)
 const TESTNET_ASSETS = {
@@ -18,7 +25,9 @@ const TESTNET_ASSETS = {
 class StellarService {
   constructor() {
     this.horizonUrl = 'https://horizon-testnet.stellar.org';
+    this.sorobanRpcUrl = DEFAULT_SOROBAN_RPC_URL;
     this.server = new StellarSdk.Horizon.Server(this.horizonUrl);
+    this.sorobanServer = new StellarSdk.rpc.Server(this.sorobanRpcUrl);
     this.networkPassphrase = StellarSdk.Networks.TESTNET;
     this.walletType = null; // 'freighter' | 'testnet_keypair'
     this.publicKey = null;
@@ -787,6 +796,54 @@ class StellarService {
   isContractInitialized() {
     return true;
   }
+
+  // Raw JSON-RPC call to Soroban RPC (avoids TransactionMetaV4 SDK crashes on Protocol 24/25)
+  async rawSorobanRpcCall(method, params) {
+    return rawSorobanRpcCall(method, params, { rpcUrl: this.sorobanRpcUrl });
+  }
+
+  // Safely decode an ScVal or base64 XDR string without crashing on Protocol 24/25 envelopes
+  parseSorobanReturnValue(scValOrXdr) {
+    return decodeScValSafely(scValOrXdr, StellarSdk);
+  }
+
+  // Poll Soroban transaction status via raw JSON-RPC with pre-submit simulated retval fallback
+  async pollSorobanTransaction(txHash, { simulatedRetval = null, maxAttempts = 30, intervalMs = 2000 } = {}) {
+    return pollSorobanTransaction(txHash, {
+      rpcUrl: this.sorobanRpcUrl,
+      simulatedRetval,
+      maxAttempts,
+      intervalMs,
+      sdk: StellarSdk
+    });
+  }
+
+  // Simulate a Soroban transaction to capture retval safely, assemble, sign, and poll via raw JSON-RPC
+  async simulateAndPollSorobanTransaction(transaction, signXdrFn) {
+    const sim = await this.sorobanServer.simulateTransaction(transaction);
+    if (StellarSdk.rpc.Api.isSimulationError(sim)) {
+      throw new Error(`Soroban simulation failed: ${sim.error}`);
+    }
+
+    const simulatedRetval = sim.result?.retval ?? null;
+    const assembled = StellarSdk.rpc.assembleTransaction(transaction, sim).build();
+    const signedXdr = await signXdrFn(assembled.toXDR());
+
+    const sendRes = await this.rawSorobanRpcCall('sendTransaction', { transaction: signedXdr });
+    if (sendRes?.status === 'ERROR') {
+      throw new Error(`Soroban sendTransaction error: ${JSON.stringify(sendRes)}`);
+    }
+
+    return this.pollSorobanTransaction(sendRes.hash, { simulatedRetval });
+  }
 }
+
+export {
+  DEFAULT_SOROBAN_RPC_URL,
+  rawSorobanRpcCall,
+  decodeScValSafely,
+  extractReturnValueSafely,
+  pollSorobanTransaction
+};
 
 export default new StellarService();
