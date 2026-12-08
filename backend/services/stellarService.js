@@ -114,6 +114,133 @@ class StellarBackendService {
     }
 
     /**
+     * Compute SDEX orderbook mid-market price, percentage spread, and estimated
+     * price-impact/slippage percentage for a given trade size from top bids/asks.
+     */
+    computeOrderbookMetrics(orderbook = {}, tradeAmount = 0) {
+        const bids = (Array.isArray(orderbook.bids) ? orderbook.bids : [])
+            .slice(0, 5)
+            .map((b) => ({ price: parseFloat(b.price), amount: parseFloat(b.amount) }))
+            .filter((b) => Number.isFinite(b.price) && b.price > 0 && Number.isFinite(b.amount) && b.amount > 0);
+
+        const asks = (Array.isArray(orderbook.asks) ? orderbook.asks : [])
+            .slice(0, 5)
+            .map((a) => ({ price: parseFloat(a.price), amount: parseFloat(a.amount) }))
+            .filter((a) => Number.isFinite(a.price) && a.price > 0 && Number.isFinite(a.amount) && a.amount > 0);
+
+        if (bids.length === 0 || asks.length === 0) {
+            return {
+                bids,
+                asks,
+                bestBid: bids[0]?.price ?? null,
+                bestAsk: asks[0]?.price ?? null,
+                midPrice: null,
+                spreadPct: null,
+                estimatedSlippagePct: null,
+                sufficientDepth: false
+            };
+        }
+
+        const bestBid = bids[0].price;
+        const bestAsk = asks[0].price;
+        const midPrice = (bestBid + bestAsk) / 2;
+        const spreadPct = midPrice > 0
+            ? Number((((bestAsk - bestBid) / midPrice) * 100).toFixed(4))
+            : 0;
+
+        let estimatedSlippagePct = Number((spreadPct / 2).toFixed(4));
+        let sufficientDepth = true;
+        const desired = parseFloat(tradeAmount);
+
+        if (Number.isFinite(desired) && desired > 0) {
+            let remaining = desired;
+            let totalCost = 0;
+            let filled = 0;
+            for (const level of asks) {
+                const take = Math.min(remaining, level.amount);
+                totalCost += take * level.price;
+                filled += take;
+                remaining -= take;
+                if (remaining <= 0) break;
+            }
+            if (remaining > 0) {
+                sufficientDepth = false;
+            }
+            if (filled > 0 && midPrice > 0) {
+                const avgExecPrice = totalCost / filled;
+                estimatedSlippagePct = Number(
+                    (Math.max(0, (avgExecPrice - midPrice) / midPrice) * 100).toFixed(4)
+                );
+            }
+        }
+
+        return {
+            bids,
+            asks,
+            bestBid,
+            bestAsk,
+            midPrice: Number(midPrice.toFixed(6)),
+            spreadPct,
+            estimatedSlippagePct,
+            sufficientDepth
+        };
+    }
+
+    /**
+     * Fetch top-5 bids/asks from Stellar Horizon /order_book and compute spread
+     * and estimated slippage percentage.
+     */
+    async getOrderBookSpread(sellingAsset = 'XLM', buyingAsset = 'USDC', amount = 0, limit = 5, fetchImpl = fetch) {
+        const defaultIssuer = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
+        const sellCode = String(sellingAsset || 'XLM').toUpperCase();
+        const buyCode = String(buyingAsset || 'USDC').toUpperCase();
+
+        const params = new URLSearchParams({ limit: String(Math.min(20, Math.max(1, limit))) });
+        if (sellCode === 'XLM' || sellCode === 'NATIVE') {
+            params.set('selling_asset_type', 'native');
+        } else {
+            params.set('selling_asset_type', 'credit_alphanum4');
+            params.set('selling_asset_code', sellCode);
+            params.set('selling_asset_issuer', defaultIssuer);
+        }
+
+        if (buyCode === 'XLM' || buyCode === 'NATIVE') {
+            params.set('buying_asset_type', 'native');
+        } else {
+            params.set('buying_asset_type', 'credit_alphanum4');
+            params.set('buying_asset_code', buyCode);
+            params.set('buying_asset_issuer', defaultIssuer);
+        }
+
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3500);
+            const res = await fetchImpl(`${this.horizonUrl}/order_book?${params.toString()}`, {
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+
+            if (res.ok) {
+                const data = await res.json();
+                const metrics = this.computeOrderbookMetrics(data, amount);
+                return {
+                    success: true,
+                    pair: `${sellCode}/${buyCode}`,
+                    ...metrics
+                };
+            }
+        } catch (e) {
+            // Orderbook fallback
+        }
+
+        return {
+            success: false,
+            pair: `${sellCode}/${buyCode}`,
+            ...this.computeOrderbookMetrics({}, amount)
+        };
+    }
+
+    /**
      * Query Stellar Native SDEX Path Payments
      * Finds multi-hop conversion paths between assets on Stellar DEX
      */
@@ -130,7 +257,14 @@ class StellarBackendService {
             }
             url += `&source_assets=native`;
 
-            const res = await fetch(url, { signal: controller.signal });
+            const [res, orderbook] = await Promise.all([
+                fetch(url, { signal: controller.signal }),
+                this.getOrderBookSpread(
+                    sourceAsset === 'native' ? 'XLM' : sourceAsset,
+                    destinationAsset === 'native' ? 'XLM' : destinationAsset,
+                    parseFloat(destinationAmount) || 0
+                )
+            ]);
             clearTimeout(timeoutId);
 
             if (res.ok) {
@@ -138,6 +272,7 @@ class StellarBackendService {
                 const paths = data._embedded?.records || [];
                 return {
                     success: true,
+                    orderbook,
                     paths: paths.map(p => ({
                         sourceAsset: p.source_asset_type === 'native' ? 'XLM' : p.source_asset_code,
                         sourceAmount: p.source_amount,

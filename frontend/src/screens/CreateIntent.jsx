@@ -10,6 +10,7 @@ import {
   Coins
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
+import { fetchSdexOrderbookSpread, formatSpreadBadge } from '../utils/sdexSpread';
 
 const CreateIntent = () => {
   const { createIntent } = useContext(AppContext);
@@ -28,6 +29,7 @@ const CreateIntent = () => {
   });
 
   const [pathPreview, setPathPreview] = useState(null);
+  const [orderbookSpread, setOrderbookSpread] = useState(null);
 
   const [swarmAnalysis, setSwarmAnalysis] = useState({
     recommended: true,
@@ -38,14 +40,26 @@ const CreateIntent = () => {
 
   const [isCreating, setIsCreating] = useState(false);
 
-  // Update path payment preview when assets change and amount is entered
+  // Update path payment preview and live SDEX spread when assets/amount change
   useEffect(() => {
     const parsed = parseFloat(formData.amount);
     if (formData.isPathPayment && parsed > 0) {
-      stellarService.findPaymentPaths(formData.token, formData.destToken, formData.amount)
-        .then(res => setPathPreview(res));
+      let cancelled = false;
+      Promise.all([
+        stellarService.findPaymentPaths(formData.token, formData.destToken, formData.amount),
+        fetchSdexOrderbookSpread(formData.token, formData.destToken, parsed)
+      ]).then(([pathRes, spreadRes]) => {
+        if (!cancelled) {
+          setPathPreview(pathRes);
+          setOrderbookSpread(spreadRes);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     } else {
       setPathPreview(null);
+      setOrderbookSpread(null);
     }
   }, [formData.isPathPayment, formData.token, formData.destToken, formData.amount]);
 
@@ -235,11 +249,34 @@ const CreateIntent = () => {
             )}
           </div>
 
-          {/* Route path preview */}
+          {/* Route path preview & live SDEX spread/slippage badge */}
           {formData.isPathPayment && pathPreview && (
-            <div className="p-3 rounded-xl bg-[#B9F046]/10 border border-[#B9F046]/20 text-xs text-[#B9F046] flex items-center justify-between">
-              <span>Path: {pathPreview.route}</span>
-              <span className="font-mono font-bold text-[11px]">Est. Fee: 100 Stroops</span>
+            <div className="p-3 rounded-xl bg-[#B9F046]/10 border border-[#B9F046]/20 text-xs text-[#B9F046] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>Path: {pathPreview.route}</span>
+                <span className="font-mono font-bold text-[11px]">Est. Fee: 100 Stroops</span>
+              </div>
+              {orderbookSpread && (() => {
+                const badge = formatSpreadBadge(orderbookSpread);
+                const tierClass =
+                  badge.tier === 'tight'
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : badge.tier === 'moderate'
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                    : badge.tier === 'wide'
+                    ? 'bg-red-500/15 text-red-300 border-red-500/30'
+                    : 'bg-white/10 text-[#8E9893] border-white/10';
+                return (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#B9F046]/15">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${tierClass}`}>
+                      SDEX {orderbookSpread.pair} • {badge.label}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10 text-gray-200">
+                      {badge.slippageLabel}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
