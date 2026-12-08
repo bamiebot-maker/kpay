@@ -1,12 +1,18 @@
 import React, { useContext, useState } from 'react';
 import { AppContext } from '../contexts/AppContext';
-import { User, Copy, ExternalLink, Sparkles, Check } from 'lucide-react';
+import { User, Copy, ExternalLink, Sparkles, Check, ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react';
+import { CONTRACT_METADATA, formatMiddleEllipsis, buildContractExplorerUrl } from '../constants/contractMetadata';
 
 const Profile = () => {
   const { state, fundWithFriendbot, openWalletModal } = useContext(AppContext);
   const { user, isConnected } = state;
   const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState(null);
+  const [contractInfoOpen, setContractInfoOpen] = useState(false);
   const [funding, setFunding] = useState(false);
+
+  const contractId = state.contractAddress || CONTRACT_METADATA.contractId;
+  const contractExplorerUrl = buildContractExplorerUrl(contractId);
 
   const copyAddress = () => {
     if (user.address) {
@@ -14,6 +20,13 @@ const Profile = () => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
+  };
+
+  const copyMetadataField = (field, value) => {
+    if (!value) return;
+    navigator.clipboard.writeText(value);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
   };
 
   const handleFaucet = async () => {
@@ -136,6 +149,122 @@ const Profile = () => {
           </a>
         </div>
           </>
+        )}
+      </div>
+
+      {/* Collapsible Admin & Soroban Contract Metadata Viewer */}
+      <div className="p-4 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06]">
+        <button
+          type="button"
+          onClick={() => setContractInfoOpen((prev) => !prev)}
+          aria-expanded={contractInfoOpen}
+          className="w-full flex items-center justify-between gap-2 text-left"
+        >
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#101412] border border-white/[0.06] flex items-center justify-center text-[#B9F046] flex-shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-white truncate">Contract Info &amp; Admin Metadata</h2>
+              <p className="text-[11px] text-[#8E9893] font-mono truncate">
+                {CONTRACT_METADATA.network} • {formatMiddleEllipsis(contractId, 6, 4)}
+              </p>
+            </div>
+          </div>
+          <span className="p-1.5 rounded-xl bg-[#101412] border border-white/[0.06] text-[#8E9893] flex-shrink-0">
+            {contractInfoOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </button>
+
+        {contractInfoOpen && (
+          <div className="mt-4 pt-4 border-t border-white/[0.06] space-y-3">
+            {/* Network & Byte Size */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="bg-[#101412] p-3 rounded-xl border border-white/[0.04] min-w-0">
+                <span className="text-[10px] text-[#8E9893] uppercase font-bold block mb-0.5">Network</span>
+                <span className="text-xs font-mono font-bold text-[#B9F046] block truncate">
+                  {CONTRACT_METADATA.network}
+                </span>
+              </div>
+              <div className="bg-[#101412] p-3 rounded-xl border border-white/[0.04] min-w-0">
+                <span className="text-[10px] text-[#8E9893] uppercase font-bold block mb-0.5">WASM Artifact Size</span>
+                <span className="text-xs font-mono font-bold text-white block truncate">
+                  {CONTRACT_METADATA.wasmBytes.toLocaleString()} bytes
+                </span>
+              </div>
+            </div>
+
+            {/* Contract ID */}
+            <div className="bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
+              <span className="text-[10px] text-[#8E9893] uppercase font-bold block mb-1">
+                Deployed Contract ID
+              </span>
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-[#161C18] p-2.5 rounded-xl border border-white/[0.06]">
+                <span className="font-mono text-[11px] sm:text-xs text-gray-200 break-all sm:truncate min-w-0 select-all">
+                  {contractId}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyMetadataField('contractId', contractId)}
+                  className="px-3 py-1.5 rounded-xl bg-[#B9F046] text-[#090C0B] text-xs font-bold hover:bg-[#C8F75D] flex items-center space-x-1 flex-shrink-0 transition-all"
+                >
+                  {copiedField === 'contractId' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedField === 'contractId' ? 'Copied' : 'Copy Contract ID'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* WASM SHA-256 Hash */}
+            <div className="bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
+              <span className="text-[10px] text-[#8E9893] uppercase font-bold block mb-1">
+                WASM Hash (SHA-256)
+              </span>
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-[#161C18] p-2.5 rounded-xl border border-white/[0.06]">
+                <span className="font-mono text-[11px] sm:text-xs text-gray-300 break-all sm:truncate min-w-0 select-all">
+                  {CONTRACT_METADATA.wasmHash}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyMetadataField('wasmHash', CONTRACT_METADATA.wasmHash)}
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center space-x-1 flex-shrink-0 transition-all"
+                >
+                  {copiedField === 'wasmHash' ? <Check className="w-3.5 h-3.5 text-[#B9F046]" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedField === 'wasmHash' ? 'Copied' : 'Copy Hash'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Admin Address */}
+            <div className="bg-[#101412] p-3 rounded-xl border border-white/[0.04]">
+              <span className="text-[10px] text-[#8E9893] uppercase font-bold block mb-1">
+                Contract Admin Address
+              </span>
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 bg-[#161C18] p-2.5 rounded-xl border border-white/[0.06]">
+                <span className="font-mono text-[11px] sm:text-xs text-gray-300 break-all sm:truncate min-w-0 select-all">
+                  {CONTRACT_METADATA.adminAddress}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyMetadataField('adminAddress', CONTRACT_METADATA.adminAddress)}
+                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center space-x-1 flex-shrink-0 transition-all"
+                >
+                  {copiedField === 'adminAddress' ? <Check className="w-3.5 h-3.5 text-[#B9F046]" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedField === 'adminAddress' ? 'Copied' : 'Copy Admin'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Stellar.Expert Link */}
+            <a
+              href={contractExplorerUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3 rounded-2xl bg-[#101412] border border-white/[0.06] hover:border-[#B9F046]/40 text-white font-bold text-xs transition-all flex items-center justify-center space-x-2"
+            >
+              <span>Inspect Contract on Stellar.Expert</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#B9F046]" />
+            </a>
+          </div>
         )}
       </div>
     </div>
