@@ -34,16 +34,17 @@ class SwarmEngine {
     }
     
     async analyzeConditions(intentData = {}) {
-        const [feeData, networkData, sdexData] = await Promise.all([
+        const [feeData, networkData, sdexData, feeHistory] = await Promise.all([
             this.fetchStellarFeeData(),
             this.fetchStellarNetworkData(),
-            this.fetchSDEXLiquidity(intentData)
+            this.fetchSDEXLiquidity(intentData),
+            this.fetchHistoricalLedgerFees(10)
         ]);
         
         const votes = [];
         
         for (const bot of this.microbots) {
-            const vote = this.getBotVote(bot, feeData, networkData, sdexData, intentData);
+            const vote = this.getBotVote(bot, feeData, networkData, sdexData, intentData, feeHistory);
             votes.push({
                 botId: bot.id,
                 specialization: bot.specialization,
@@ -56,15 +57,15 @@ class SwarmEngine {
             bot.lastVote = vote;
         }
         
-        return this.aggregateVotes(votes, feeData, networkData);
+        return this.aggregateVotes(votes, feeData, networkData, feeHistory);
     }
     
-    getBotVote(bot, feeData, networkData, sdexData, intentData) {
+    getBotVote(bot, feeData, networkData, sdexData, intentData, feeHistory) {
         const baseConfidence = 0.78 + (bot.weight * 0.1);
         
         switch(bot.specialization) {
             case 'stellar_fee_stats':
-                return this.analyzeStellarFee(bot, feeData, intentData, baseConfidence);
+                return this.analyzeStellarFee(bot, feeData, intentData, baseConfidence, feeHistory);
             case 'ledger_congestion':
                 return this.analyzeLedgerCongestion(bot, networkData, baseConfidence);
             case 'temporal_patterns':
@@ -80,38 +81,51 @@ class SwarmEngine {
         }
     }
     
-    analyzeStellarFee(bot, feeData, intentData, baseConfidence) {
+    analyzeStellarFee(bot, feeData, intentData, baseConfidence, feeHistory = null) {
         const currentStroops = feeData.currentBaseFeeStroops;
+        const trend = feeHistory?.trend || 'stable';
+        const rollingP90 = feeHistory?.p90 || currentStroops;
         
+        // Detect short-term fee spike from 10-ledger percentile history
+        if (trend === 'rising' && currentStroops > rollingP90 && currentStroops > 150) {
+            return {
+                recommend: false,
+                confidence: Math.min(baseConfidence + 0.08, 0.94),
+                reason: `Short-term fee spike detected (${currentStroops} stroops > 10-ledger p90 ${rollingP90}, trend: rising)`
+            };
+        }
+
         // If user specified fee threshold in stroops
         if (intentData.conditionType === 'fee' && intentData.conditionValue) {
             const maxStroops = parseInt(intentData.conditionValue);
             if (currentStroops <= maxStroops) {
+                const trendBonus = trend === 'falling' ? 0.03 : 0;
                 return {
                     recommend: true,
-                    confidence: Math.min(baseConfidence + 0.3, 0.98),
-                    reason: `Stellar fee is ${currentStroops} stroops (within threshold <= ${maxStroops})`
+                    confidence: Math.min(baseConfidence + 0.3 + trendBonus, 0.98),
+                    reason: `Stellar fee is ${currentStroops} stroops (within threshold <= ${maxStroops}, 10-ledger trend: ${trend})`
                 };
             } else {
                 return {
                     recommend: false,
                     confidence: 0.85,
-                    reason: `Stellar surge fee ${currentStroops} stroops exceeds target ${maxStroops}`
+                    reason: `Stellar surge fee ${currentStroops} stroops exceeds target ${maxStroops} (trend: ${trend})`
                 };
             }
         }
         
         if (currentStroops <= 120) {
+            const trendAdj = trend === 'falling' ? 0.03 : trend === 'rising' ? -0.04 : 0;
             return {
                 recommend: true,
-                confidence: Math.min(baseConfidence + 0.25, 0.95),
-                reason: `Stellar base fee is optimal (${currentStroops} stroops ~0.00001 XLM)`
+                confidence: Math.min(Math.max(baseConfidence + 0.25 + trendAdj, 0.5), 0.95),
+                reason: `Stellar base fee is optimal (${currentStroops} stroops ~0.00001 XLM, 10-ledger trend: ${trend})`
             };
         } else {
             return {
-                recommend: currentStroops < 200,
+                recommend: currentStroops < 200 && trend !== 'rising',
                 confidence: baseConfidence,
-                reason: `Stellar fee at ${currentStroops} stroops (moderate surge)`
+                reason: `Stellar fee at ${currentStroops} stroops (moderate surge, trend: ${trend})`
             };
         }
     }
@@ -200,7 +214,7 @@ class SwarmEngine {
         };
     }
     
-    aggregateVotes(votes, feeData, networkData) {
+    aggregateVotes(votes, feeData, networkData, feeHistory = null) {
         let totalWeight = 0;
         let weightedSum = 0;
         let reasons = [];
@@ -227,17 +241,42 @@ class SwarmEngine {
         const topReason = Object.keys(reasonCounts).reduce((a, b) => 
             reasonCounts[a] > reasonCounts[b] ? a : b, 'Stellar network conditions optimal'
         );
+
+        const resolvedHistory = feeHistory || {
+            ledgerCount: 0,
+            avgBaseFeeStroops: feeData.currentBaseFeeStroops,
+            avgOperationCount: networkData.operationCount || 0,
+            p10: feeData.minAcceptedFee || 100,
+            p50: feeData.modeAcceptedFee || 100,
+            p90: feeData.p90Fee || 100,
+            trend: 'stable',
+            feeDeltaPct: 0
+        };
         
         this.lastRecommendation = {
             recommended: recommend,
             confidence: Math.round(aggregateConfidence),
             reason: topReason,
             timestamp: new Date().toISOString(),
+            feeTrend: resolvedHistory.trend,
+            feeHistory: {
+                ledgerCount: resolvedHistory.ledgerCount,
+                avgBaseFeeStroops: resolvedHistory.avgBaseFeeStroops,
+                avgOperationCount: resolvedHistory.avgOperationCount,
+                p10: resolvedHistory.p10,
+                p50: resolvedHistory.p50,
+                p90: resolvedHistory.p90,
+                trend: resolvedHistory.trend,
+                feeDeltaPct: resolvedHistory.feeDeltaPct
+            },
             stellarMetrics: {
                 baseFeeStroops: feeData.currentBaseFeeStroops,
                 baseFeeXLM: feeData.currentBaseFeeXLM,
                 capacityUsage: networkData.capacityUsage,
-                latestLedger: networkData.latestLedger
+                latestLedger: networkData.latestLedger,
+                rollingAvgBaseFeeStroops: resolvedHistory.avgBaseFeeStroops,
+                rollingAvgOperationCount: resolvedHistory.avgOperationCount,
+                feeTrend: resolvedHistory.trend
             },
             voteDistribution: {
                 total: votes.length,
@@ -255,6 +294,10 @@ class SwarmEngine {
     
     async fetchStellarNetworkData() {
         return await stellarService.getNetworkStats();
+    }
+
+    async fetchHistoricalLedgerFees(limit = 10) {
+        return await stellarService.getRecentLedgerFeeStats(limit);
     }
 
     async fetchSDEXLiquidity(intentData = {}) {
