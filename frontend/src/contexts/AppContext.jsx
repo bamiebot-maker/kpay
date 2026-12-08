@@ -23,6 +23,7 @@ const initialState = {
     address: null,
     balance: '0 XLM',
     balances: { XLM: '0.0000', USDC: '0.0000', EURC: '0.0000' },
+    trustlines: { USDC: 'missing', EURC: 'missing' },
     network: 'Stellar Testnet',
     walletType: null,
     secretKey: null
@@ -149,6 +150,7 @@ function appReducer(state, action) {
           address: null,
           balance: '0 XLM',
           balances: { XLM: '0.0000', USDC: '0.0000', EURC: '0.0000' },
+          trustlines: { USDC: 'missing', EURC: 'missing' },
           network: 'Stellar Testnet',
           walletType: null,
           secretKey: null
@@ -197,11 +199,14 @@ export function AppProvider({ children }) {
     }
   }, []);
 
-  // Load multi-asset balances from Stellar Horizon
+  // Load multi-asset balances & trustline status from Stellar Horizon
   const refreshAccountBalance = useCallback(async (address = state.user.address) => {
     if (!address) return;
     try {
-      const balances = await stellarService.getAccountBalance(address);
+      const [balances, trustlines] = await Promise.all([
+        stellarService.getAccountBalance(address),
+        stellarService.getAccountTrustlines(address)
+      ]);
       if (balances) {
         dispatch({
           type: 'SET_USER',
@@ -212,7 +217,8 @@ export function AppProvider({ children }) {
               USDC: balances.USDC || '0.0000',
               EURC: balances.EURC || '0.0000',
               ...balances
-            }
+            },
+            trustlines: trustlines || { USDC: 'missing', EURC: 'missing' }
           }
         });
       }
@@ -220,6 +226,19 @@ export function AppProvider({ children }) {
       console.warn('Balance refresh error:', e);
     }
   }, [state.user.address]);
+
+  // One-click Operation.changeTrust helper for USDC / EURC
+  const enableTrustline = useCallback(async (assetCode) => {
+    try {
+      const res = await stellarService.enableAssetTrustline(assetCode);
+      if (res?.success) {
+        await refreshAccountBalance();
+      }
+      return res;
+    } catch (e) {
+      return { success: false, error: e?.message || `Failed to enable ${assetCode} trustline.` };
+    }
+  }, [refreshAccountBalance]);
 
   // Load real user intents and analytics from backend (only when connected)
   const loadUserIntents = useCallback(async (address = state.user.address) => {
@@ -542,6 +561,7 @@ export function AppProvider({ children }) {
     executeIntent,
     cancelIntent,
     refreshAccountBalance,
+    enableTrustline,
     getExplorerUrl,
     networks: STELLAR_NETWORKS
   };
