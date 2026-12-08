@@ -7,6 +7,12 @@ import {
   getNetworkDetails as getFreighterNetworkDetails,
   signTransaction as signFreighterTx
 } from '@stellar/freighter-api';
+import {
+  KPAY_SOROBAN_CONTRACT_ID,
+  DEFAULT_SOROBAN_RPC_URL,
+  inspectSorobanContractState,
+  inspectSorobanIntent
+} from './sorobanContractInspector';
 
 // Well-known Stellar Testnet USDC issuer (Circle / Stellar Development Foundation testnet faucet)
 const TESTNET_ASSETS = {
@@ -786,6 +792,24 @@ class StellarService {
 
   isContractInitialized() {
     return true;
+  }
+
+  // Read-only Soroban contract telemetry (`get_intent_count`)
+  async getSorobanContractTelemetry(contractId = KPAY_SOROBAN_CONTRACT_ID) {
+    return inspectSorobanContractState({
+      contractId,
+      rpcUrl: DEFAULT_SOROBAN_RPC_URL,
+      sdk: StellarSdk
+    });
+  }
+
+  // Read-only Soroban single intent lookup (`get_intent`)
+  async getSorobanIntent(intentId, contractId = KPAY_SOROBAN_CONTRACT_ID) {
+    return inspectSorobanIntent(intentId, {
+      contractId,
+      rpcUrl: DEFAULT_SOROBAN_RPC_URL,
+      sdk: StellarSdk
+    });
   }
 }
 
