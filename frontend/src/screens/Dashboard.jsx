@@ -24,12 +24,34 @@ import {
 import stellarService from '../services/stellarService';
 
 const Dashboard = () => {
-  const { state, fundWithFriendbot, createIntent, executeIntent, openWalletModal } = useContext(AppContext);
+  const { state, fundWithFriendbot, createIntent, executeIntent, enableTrustline, openWalletModal } = useContext(AppContext);
   const { analytics, recentIntents, networkStats, user, marketData } = state;
 
   const [copied, setCopied] = useState(false);
   const [funding, setFunding] = useState(false);
   const [executingId, setExecutingId] = useState(null);
+  const [enablingTrustline, setEnablingTrustline] = useState(null);
+
+  const usdcTrustlineActive = user.trustlines?.USDC === 'active' || parseFloat(user.balances?.USDC ?? 0) > 0;
+  const eurcTrustlineActive = user.trustlines?.EURC === 'active' || parseFloat(user.balances?.EURC ?? 0) > 0;
+
+  const handleEnableTrustline = async (assetCode) => {
+    if (!state.isConnected) {
+      openWalletModal();
+      return;
+    }
+    setEnablingTrustline(assetCode);
+    try {
+      const res = await enableTrustline(assetCode);
+      if (res?.success) {
+        alert(`✅ Enabled ${assetCode} trustline on Stellar Testnet!\nTx Hash: ${res.transactionHash}`);
+      } else {
+        alert(res?.error || `Failed to enable ${assetCode} trustline.`);
+      }
+    } finally {
+      setEnablingTrustline(null);
+    }
+  };
   const [activeTab, setActiveTab] = useState('assets'); // 'assets' | 'intents'
   const [timeframe, setTimeframe] = useState('1d'); // '1h' | '1d' | '1w' | '1m' | 'all'
 
@@ -408,9 +430,18 @@ const Dashboard = () => {
                 <span className="font-mono font-bold text-sm text-white block">
                   {rawUsdc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC
                 </span>
-                <span className="text-xs text-gray-400 font-semibold">
-                  {rawUsdc > 0 ? 'Trustline Active' : 'No Trustline'}
-                </span>
+                {usdcTrustlineActive ? (
+                  <span className="text-xs text-[#B9F046] font-semibold">Trustline Active</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleEnableTrustline('USDC')}
+                    disabled={enablingTrustline === 'USDC'}
+                    className="mt-1 px-2.5 py-1 rounded-lg bg-[#B9F046]/15 hover:bg-[#B9F046]/25 border border-[#B9F046]/30 text-[#B9F046] text-[11px] font-bold transition-all disabled:opacity-50"
+                  >
+                    {enablingTrustline === 'USDC' ? 'Enabling...' : 'Enable Trustline'}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -431,9 +462,18 @@ const Dashboard = () => {
                 <span className="font-mono font-bold text-sm text-white block">
                   {rawEurc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EURC
                 </span>
-                <span className="text-xs text-gray-400 font-semibold">
-                  {rawEurc > 0 ? 'Trustline Active' : 'No Trustline'}
-                </span>
+                {eurcTrustlineActive ? (
+                  <span className="text-xs text-[#B9F046] font-semibold">Trustline Active</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleEnableTrustline('EURC')}
+                    disabled={enablingTrustline === 'EURC'}
+                    className="mt-1 px-2.5 py-1 rounded-lg bg-[#B9F046]/15 hover:bg-[#B9F046]/25 border border-[#B9F046]/30 text-[#B9F046] text-[11px] font-bold transition-all disabled:opacity-50"
+                  >
+                    {enablingTrustline === 'EURC' ? 'Enabling...' : 'Enable Trustline'}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -751,8 +791,8 @@ const Dashboard = () => {
                 <span className="font-mono font-bold text-sm text-white block">
                   {rawUsdc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
-                <span className="text-[11px] text-[#8E9893] font-semibold">
-                  {rawUsdc > 0 ? 'Active' : '0 Balance'}
+                <span className={`text-[11px] font-semibold ${usdcTrustlineActive ? 'text-[#B9F046]' : 'text-[#8E9893]'}`}>
+                  {usdcTrustlineActive ? 'Trustline Active' : 'Missing Trustline'}
                 </span>
               </div>
 
@@ -762,8 +802,66 @@ const Dashboard = () => {
                 </svg>
               </div>
 
-              <div className="w-28 text-right">
-                <span className="text-xs font-mono text-white">{usdcUsdFormatted}</span>
+              <div className="w-32 text-right">
+                {usdcTrustlineActive ? (
+                  <span className="text-xs font-mono text-white">{usdcUsdFormatted}</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleEnableTrustline('USDC')}
+                    disabled={enablingTrustline === 'USDC'}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#B9F046]/15 hover:bg-[#B9F046]/25 border border-[#B9F046]/30 text-[#B9F046] text-[11px] font-bold transition-all disabled:opacity-50"
+                  >
+                    {enablingTrustline === 'USDC' ? 'Enabling...' : 'Enable Trustline'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Asset Row 3: EURC */}
+            <div className="p-3.5 rounded-2xl bg-[#101412] border border-white/[0.03] flex items-center justify-between hover:border-white/[0.08] transition-all">
+              <div className="flex items-center space-x-3 w-48">
+                <div className="w-10 h-10 rounded-xl bg-[#18201C] flex items-center justify-center text-blue-400 font-extrabold text-sm">
+                  €
+                </div>
+                <div>
+                  <span className="font-bold text-sm text-white block">Euro Coin</span>
+                  <span className="text-xs text-[#8E9893]">
+                    EURC &bull; {eurcPrice ? `$${eurcPrice.toFixed(2)}` : 'Stellar Anchor'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="text-right w-36">
+                <span className="font-mono font-bold text-sm text-white block">
+                  {rawEurc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+                <span className={`text-[11px] font-semibold ${eurcTrustlineActive ? 'text-[#B9F046]' : 'text-[#8E9893]'}`}>
+                  {eurcTrustlineActive ? 'Trustline Active' : 'Missing Trustline'}
+                </span>
+              </div>
+
+              <div className="w-28 flex justify-center">
+                <svg width="70" height="24" viewBox="0 0 70 24">
+                  <path d="M 0 12 L 70 12" fill="none" stroke="#8E9893" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </div>
+
+              <div className="w-32 text-right">
+                {eurcTrustlineActive ? (
+                  <span className="text-xs font-mono text-white">
+                    {eurcPrice ? `$${(rawEurc * eurcPrice).toFixed(2)}` : `${rawEurc.toFixed(2)} EURC`}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleEnableTrustline('EURC')}
+                    disabled={enablingTrustline === 'EURC'}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#B9F046]/15 hover:bg-[#B9F046]/25 border border-[#B9F046]/30 text-[#B9F046] text-[11px] font-bold transition-all disabled:opacity-50"
+                  >
+                    {enablingTrustline === 'EURC' ? 'Enabling...' : 'Enable Trustline'}
+                  </button>
+                )}
               </div>
             </div>
 

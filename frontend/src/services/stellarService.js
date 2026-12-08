@@ -7,6 +7,11 @@ import {
   getNetworkDetails as getFreighterNetworkDetails,
   signTransaction as signFreighterTx
 } from '@stellar/freighter-api';
+import {
+  DEFAULT_TRUSTLINE_STATUS,
+  scanAccountTrustlines,
+  buildChangeTrustTransaction
+} from './trustlineManager';
 
 // Well-known Stellar Testnet USDC issuer (Circle / Stellar Development Foundation testnet faucet)
 const TESTNET_ASSETS = {
@@ -786,6 +791,42 @@ class StellarService {
 
   isContractInitialized() {
     return true;
+  }
+
+  // Scan Horizon account trustlines for Testnet USDC & EURC ('active' | 'missing')
+  async getAccountTrustlines(publicKey = this.publicKey) {
+    if (!publicKey) return { ...DEFAULT_TRUSTLINE_STATUS };
+    try {
+      const account = await this.server.loadAccount(publicKey);
+      return scanAccountTrustlines(account.balances);
+    } catch (e) {
+      return { ...DEFAULT_TRUSTLINE_STATUS };
+    }
+  }
+
+  // Build, sign, and submit a real Operation.changeTrust transaction via Freighter/Albedo/xBull/Sandbox
+  async enableAssetTrustline(assetCode) {
+    const normalized = String(assetCode || '').toUpperCase();
+    const sourceAccount = await this.ensureSourceAccount();
+    const feeStats = await this.getGasPrice();
+    const baseFee = Math.max(parseInt(StellarSdk.BASE_FEE, 10) || 100, feeStats.current || 100);
+
+    const tx = buildChangeTrustTransaction({
+      sourceAccount,
+      assetCode: normalized,
+      networkPassphrase: this.networkPassphrase,
+      baseFee: String(baseFee),
+      sdk: StellarSdk
+    });
+
+    const result = await this.signAndSubmitTransaction(tx);
+    return {
+      success: true,
+      assetCode: normalized,
+      transactionHash: result.hash,
+      ledger: result.ledger,
+      explorerUrl: `https://stellar.expert/explorer/testnet/tx/${result.hash}`
+    };
   }
 }
 
