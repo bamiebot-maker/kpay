@@ -1,6 +1,7 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
+import { buildPortfolioSeries, buildSvgCurvePaths } from '../utils/portfolioCurve';
 import {
   Zap,
   ArrowRight,
@@ -32,6 +33,7 @@ const Dashboard = () => {
   const [executingId, setExecutingId] = useState(null);
   const [activeTab, setActiveTab] = useState('assets'); // 'assets' | 'intents'
   const [timeframe, setTimeframe] = useState('1d'); // '1h' | '1d' | '1w' | '1m' | 'all'
+  const [hoveredPoint, setHoveredPoint] = useState(null);
 
   // Desktop right-panel Quick Swap / Intent form state (no prefilled demo values)
   const [swapForm, setSwapForm] = useState({
@@ -255,28 +257,32 @@ const Dashboard = () => {
             )}
           </div>
 
-          {/* Glowing Mini Sparkline underneath */}
-          <div className="py-2 flex justify-center">
-            <svg width="220" height="40" viewBox="0 0 220 40" className="overflow-visible">
-              <defs>
-                <linearGradient id="mobileGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#B9F046" stopOpacity="0.4" />
-                  <stop offset="100%" stopColor="#B9F046" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M 0 30 Q 30 10, 60 22 T 120 15 T 170 8 T 220 12 L 220 40 L 0 40 Z"
-                fill="url(#mobileGrad)"
-              />
-              <path
-                d="M 0 30 Q 30 10, 60 22 T 120 15 T 170 8 T 220 12"
-                fill="none"
-                stroke="#B9F046"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </div>
+          {/* Dynamic Live Mini Sparkline driven by recentIntents & timeframe */}
+          {(() => {
+            const mobileSeries = buildPortfolioSeries(recentIntents, rawXlm, timeframe);
+            const mobileCurve = buildSvgCurvePaths(mobileSeries, 220, 40, 6);
+            return (
+              <div className="py-2 flex justify-center">
+                <svg width="220" height="40" viewBox="0 0 220 40" className="overflow-visible" role="img" aria-label="Portfolio activity sparkline">
+                  <defs>
+                    <linearGradient id="mobileGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#B9F046" stopOpacity="0.4" />
+                      <stop offset="100%" stopColor="#B9F046" stopOpacity="0.0" />
+                    </linearGradient>
+                  </defs>
+                  <path d={mobileCurve.areaPath} fill="url(#mobileGrad)" />
+                  <path
+                    d={mobileCurve.linePath}
+                    fill="none"
+                    stroke="#B9F046"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            );
+          })()}
 
           {/* Timeframe selector pills (1h, 1d, 1w, 1m, 1y, All) */}
           <div className="flex items-center justify-center space-x-1.5 pt-1">
@@ -664,31 +670,85 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              {/* Right glowing chart (Cryptfy style) */}
-              <div className="col-span-6 flex justify-end">
-                <svg width="260" height="90" viewBox="0 0 260 90" className="overflow-visible">
-                  <defs>
-                    <linearGradient id="desktopGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#B9F046" stopOpacity="0.35" />
-                      <stop offset="100%" stopColor="#B9F046" stopOpacity="0.0" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M 0 60 Q 35 25, 70 50 T 140 30 T 200 15 L 260 25 L 260 90 L 0 90 Z"
-                    fill="url(#desktopGrad)"
-                  />
-                  <path
-                    d="M 0 60 Q 35 25, 70 50 T 140 30 T 200 15 L 260 25"
-                    fill="none"
-                    stroke="#B9F046"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  {/* Glowing end node */}
-                  <circle cx="200" cy="15" r="5" fill="#B9F046" className="animate-ping opacity-75" />
-                  <circle cx="200" cy="15" r="4" fill="#B9F046" />
-                </svg>
-              </div>
+              {/* Right live timestamped portfolio curve with interactive hover tooltip */}
+              {(() => {
+                const desktopSeries = buildPortfolioSeries(recentIntents, rawXlm, timeframe);
+                const desktopCurve = buildSvgCurvePaths(desktopSeries, 260, 90, 12);
+                const lastPoint = desktopCurve.points[desktopCurve.points.length - 1];
+                return (
+                  <div
+                    className="col-span-6 flex flex-col items-end relative"
+                    onMouseLeave={() => setHoveredPoint(null)}
+                  >
+                    <div className="flex items-center space-x-1 mb-1">
+                      {['1h', '1d', '1w', '1m', 'All'].map((tf) => (
+                        <button
+                          key={tf}
+                          type="button"
+                          onClick={() => setTimeframe(tf)}
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full transition-all ${
+                            timeframe === tf
+                              ? 'bg-[#1C231F] text-[#B9F046] border border-[#B9F046]/30'
+                              : 'text-[#8E9893] hover:text-white'
+                          }`}
+                        >
+                          {tf}
+                        </button>
+                      ))}
+                    </div>
+
+                    {hoveredPoint && (
+                      <div className="absolute -top-8 right-0 px-2.5 py-1 rounded-xl bg-[#090C0B] border border-[#B9F046]/40 text-[10px] font-mono text-white shadow-lg pointer-events-none z-10 whitespace-nowrap">
+                        <span className="text-[#8E9893]">
+                          {new Date(hoveredPoint.timestamp).toLocaleString()}
+                        </span>
+                        <span className="mx-1.5 text-white/20">•</span>
+                        <span className="text-[#B9F046] font-bold">
+                          {hoveredPoint.value.toLocaleString()} XLM
+                        </span>
+                        {hoveredPoint.cumulativeVolume > 0 && (
+                          <span className="text-gray-300">
+                            {' '}(Vol: {hoveredPoint.cumulativeVolume.toLocaleString()})
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <svg width="260" height="90" viewBox="0 0 260 90" className="overflow-visible" role="img" aria-label="Live timestamped portfolio curve">
+                      <defs>
+                        <linearGradient id="desktopGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#B9F046" stopOpacity="0.35" />
+                          <stop offset="100%" stopColor="#B9F046" stopOpacity="0.0" />
+                        </linearGradient>
+                      </defs>
+                      <path d={desktopCurve.areaPath} fill="url(#desktopGrad)" />
+                      <path
+                        d={desktopCurve.linePath}
+                        fill="none"
+                        stroke="#B9F046"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      {desktopCurve.points.map((pt, idx) => (
+                        <circle
+                          key={`${pt.timestamp}-${idx}`}
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={hoveredPoint?.timestamp === pt.timestamp ? 5 : 3.5}
+                          fill="#B9F046"
+                          className="cursor-pointer opacity-80 hover:opacity-100 transition-opacity"
+                          onMouseEnter={() => setHoveredPoint(pt)}
+                          onFocus={() => setHoveredPoint(pt)}
+                        />
+                      ))}
+                      {lastPoint && (
+                        <circle cx={lastPoint.x} cy={lastPoint.y} r="5" fill="#B9F046" className="animate-ping opacity-50 pointer-events-none" />
+                      )}
+                    </svg>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
