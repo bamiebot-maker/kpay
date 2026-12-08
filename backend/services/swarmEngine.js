@@ -56,7 +56,11 @@ class SwarmEngine {
             bot.lastVote = vote;
         }
         
-        return this.aggregateVotes(votes, feeData, networkData);
+        const minConfidence = Number.isFinite(Number(intentData.minConfidence))
+            ? Math.min(95, Math.max(70, Math.round(Number(intentData.minConfidence))))
+            : this.confidenceThreshold;
+
+        return this.aggregateVotes(votes, feeData, networkData, minConfidence);
     }
     
     getBotVote(bot, feeData, networkData, sdexData, intentData) {
@@ -200,7 +204,7 @@ class SwarmEngine {
         };
     }
     
-    aggregateVotes(votes, feeData, networkData) {
+    aggregateVotes(votes, feeData, networkData, minConfidence = this.confidenceThreshold) {
         let totalWeight = 0;
         let weightedSum = 0;
         let reasons = [];
@@ -216,7 +220,8 @@ class SwarmEngine {
         }
         
         const aggregateConfidence = (weightedSum / totalWeight) * 100;
-        const recommend = aggregateConfidence >= this.confidenceThreshold;
+        const roundedConfidence = Math.round(aggregateConfidence);
+        const recommend = roundedConfidence >= minConfidence;
         
         // Pick primary reason
         const reasonCounts = {};
@@ -230,7 +235,9 @@ class SwarmEngine {
         
         this.lastRecommendation = {
             recommended: recommend,
-            confidence: Math.round(aggregateConfidence),
+            confidence: roundedConfidence,
+            minConfidence,
+            thresholdStatus: recommend ? 'passes' : 'waiting',
             reason: topReason,
             timestamp: new Date().toISOString(),
             stellarMetrics: {

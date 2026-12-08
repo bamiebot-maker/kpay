@@ -10,6 +10,14 @@ import {
   Coins
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
+import {
+  MIN_CONFIDENCE_FLOOR,
+  MAX_CONFIDENCE_CEIL,
+  CONFIDENCE_STEP,
+  DEFAULT_MIN_CONFIDENCE,
+  clampMinConfidence,
+  evaluateThresholdStatus
+} from '../utils/swarmThreshold';
 
 const CreateIntent = () => {
   const { createIntent } = useContext(AppContext);
@@ -24,7 +32,8 @@ const CreateIntent = () => {
     isClaimableBalance: false,
     reclaimDays: '30',
     conditionType: 'fee',
-    conditionValue: ''
+    conditionValue: '',
+    minConfidence: DEFAULT_MIN_CONFIDENCE
   });
 
   const [pathPreview, setPathPreview] = useState(null);
@@ -77,9 +86,13 @@ const CreateIntent = () => {
       reason += ' • SDEX Path Payment Orderbook routing active';
     }
 
+    const threshold = clampMinConfidence(updated.minConfidence);
+    const thresholdEval = evaluateThresholdStatus(confidence, threshold);
+
     setSwarmAnalysis({
-      recommended: confidence >= 70,
+      recommended: thresholdEval.passes,
       confidence,
+      minConfidence: threshold,
       reason,
       timestamp: new Date().toISOString()
     });
@@ -101,9 +114,14 @@ const CreateIntent = () => {
     setIsCreating(true);
 
     try {
+      const minConfidence = clampMinConfidence(formData.minConfidence);
       const result = await createIntent({
         ...formData,
-        swarmAnalysis
+        minConfidence,
+        swarmAnalysis: {
+          ...swarmAnalysis,
+          minConfidence
+        }
       });
 
       if (result.success) {
@@ -321,25 +339,78 @@ const CreateIntent = () => {
           </div>
         </div>
 
+        {/* Swarm Confidence Threshold Selector */}
+        <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.06] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <label
+                htmlFor="min-confidence-slider"
+                className="text-xs font-bold text-white block"
+              >
+                Required Swarm Confidence Threshold
+              </label>
+              <span className="text-[10px] text-[#8E9893] block">
+                Minimum 25-bot consensus score required before settlement is cleared
+              </span>
+            </div>
+            <span className="px-2.5 py-1 rounded-xl bg-[#B9F046]/15 text-[#B9F046] font-mono text-xs font-extrabold">
+              {formData.minConfidence}%
+            </span>
+          </div>
+
+          <input
+            id="min-confidence-slider"
+            type="range"
+            min={MIN_CONFIDENCE_FLOOR}
+            max={MAX_CONFIDENCE_CEIL}
+            step={CONFIDENCE_STEP}
+            value={formData.minConfidence}
+            onChange={(e) => handleInputChange('minConfidence', Number(e.target.value))}
+            aria-label="Required Swarm confidence threshold percentage"
+            className="w-full accent-[#B9F046] cursor-pointer"
+          />
+
+          <div className="flex justify-between text-[10px] font-mono text-[#8E9893]">
+            <span>{MIN_CONFIDENCE_FLOOR}% (Balanced)</span>
+            <span>80%</span>
+            <span>85%</span>
+            <span>{MAX_CONFIDENCE_CEIL}% (Strict)</span>
+          </div>
+        </div>
+
         {/* Real-Time Swarm Analysis Card */}
-        {swarmAnalysis && (
-          <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.06] flex items-center justify-between gap-3">
-            <div className="flex items-start space-x-3">
-              <Sparkles className="w-5 h-5 text-[#B9F046] flex-shrink-0 mt-0.5" />
-              <div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-xs font-bold text-white">25-Bot Swarm Recommendation</span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                    swarmAnalysis.confidence >= 80 ? 'bg-[#B9F046]/20 text-[#B9F046]' : 'bg-amber-500/20 text-amber-400'
-                  }`}>
-                    {swarmAnalysis.confidence}% Confidence
-                  </span>
+        {swarmAnalysis && (() => {
+          const thresholdStatus = evaluateThresholdStatus(
+            swarmAnalysis.confidence,
+            formData.minConfidence
+          );
+          return (
+            <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.06] space-y-2">
+              <div className="flex items-start space-x-3">
+                <Sparkles className="w-5 h-5 text-[#B9F046] flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-white">25-Bot Swarm Recommendation</span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                      thresholdStatus.passes ? 'bg-[#B9F046]/20 text-[#B9F046]' : 'bg-amber-500/20 text-amber-400'
+                    }`}>
+                      {swarmAnalysis.confidence}% Confidence
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
+                      thresholdStatus.passes
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                    }`}>
+                      {thresholdStatus.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#8E9893] mt-1">{swarmAnalysis.reason}</p>
+                  <p className="text-[11px] text-[#8E9893] mt-1">{thresholdStatus.explanation}</p>
                 </div>
-                <p className="text-xs text-[#8E9893] mt-0.5">{swarmAnalysis.reason}</p>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Submit */}
         <button
