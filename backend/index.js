@@ -3,6 +3,7 @@ const cors = require('cors');
 const intentRoutes = require('./routes/intents');
 const swarmRoutes = require('./routes/swarm');
 const agentRoutes = require('./routes/agent');
+const stellarService = require('./services/stellarService');
 
 const app = express();
 const PORT = process.env.PORT || 3005;
@@ -16,14 +17,18 @@ app.use('/api/intents', intentRoutes);
 app.use('/api/swarm', swarmRoutes);
 app.use('/api/agent', agentRoutes);
 
-// Health check with Stellar status
+// Health check with Stellar status and RPC failover telemetry
 app.get('/api/health', (req, res) => {
+    const endpoints = stellarService.getEndpointHealth();
     res.json({ 
         status: 'OK', 
         timestamp: new Date().toISOString(),
         service: 'KPay Backend (Stellar Ecosystem)',
         network: 'Stellar Testnet',
-        horizonUrl: 'https://horizon-testnet.stellar.org',
+        horizonUrl: endpoints.horizon.active,
+        sorobanRpcUrl: endpoints.sorobanRpc.active,
+        rpcLatencyMs: endpoints.sorobanRpc.latencyMs ?? endpoints.horizon.latencyMs,
+        endpoints,
         version: '2.0.0'
     });
 });
