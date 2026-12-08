@@ -1,17 +1,24 @@
 import React, { useContext, useState } from 'react';
 import { AppContext } from '../contexts/AppContext';
+import { useToast } from '../contexts/ToastContext';
 import { Sparkles, Bell, User, LogOut, Copy, Check, ExternalLink } from 'lucide-react';
 
 const Header = ({ onDisconnect, onConnect }) => {
   const { state, fundWithFriendbot } = useContext(AppContext);
+  const toast = useToast();
   const [funding, setFunding] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const handleDisconnect = () => {
-    if (window.confirm('Disconnect your Stellar wallet?')) {
-      if (onDisconnect) {
-        onDisconnect();
-      }
+  const handleDisconnect = async () => {
+    const confirmed = await toast.confirm({
+      title: 'Disconnect Wallet',
+      message: 'Disconnect your Stellar wallet from KPay?',
+      confirmLabel: 'Disconnect',
+      tone: 'danger'
+    });
+    if (confirmed && onDisconnect) {
+      onDisconnect();
+      toast.info('Stellar wallet disconnected.');
     }
   };
 
@@ -20,9 +27,9 @@ const Header = ({ onDisconnect, onConnect }) => {
     try {
       const res = await fundWithFriendbot();
       if (res) {
-        alert('🎉 Added 10,000 XLM from Stellar Friendbot!');
+        toast.success('Added 10,000 XLM from Stellar Friendbot!');
       } else {
-        alert('Friendbot request could not be completed. Please try again shortly.');
+        toast.warning('Friendbot request could not be completed. Please try again shortly.');
       }
     } finally {
       setFunding(false);
@@ -102,7 +109,7 @@ const Header = ({ onDisconnect, onConnect }) => {
 
               {/* Notification Bell */}
               <button
-                onClick={() => alert('Swarm Alert: 25 micro-bots running optimal consensus on Stellar Testnet.')}
+                onClick={() => toast.info('Swarm Alert: 25 micro-bots running optimal consensus on Stellar Testnet.')}
                 className="w-9 h-9 rounded-full bg-[#161C18] border border-white/[0.08] flex items-center justify-center text-[#8E9893] hover:text-white hover:border-[#B9F046]/30 transition-all relative"
                 title="Notifications"
               >

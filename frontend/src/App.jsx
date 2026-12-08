@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { AppProvider, AppContext } from './contexts/AppContext';
+import { ToastProvider } from './contexts/ToastContext';
 import Landing from './screens/Landing';
 import Dashboard from './screens/Dashboard';
 import CreateIntent from './screens/CreateIntent';
@@ -116,11 +117,13 @@ function AppRoutes() {
 
 function App() {
   return (
-    <AppProvider>
-      <Router>
-        <AppRoutes />
-      </Router>
-    </AppProvider>
+    <ToastProvider>
+      <AppProvider>
+        <Router>
+          <AppRoutes />
+        </Router>
+      </AppProvider>
+    </ToastProvider>
   );
 }
 
