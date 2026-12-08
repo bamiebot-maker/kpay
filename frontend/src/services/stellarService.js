@@ -1,4 +1,6 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
+import { getAssetContractId } from './sacResolver';
+export { getAssetContractId };
 import albedo from '@albedo-link/intent';
 import {
   isConnected as isFreighterConnected,
@@ -717,12 +719,25 @@ class StellarService {
     };
   }
 
+  // Resolve deterministic Soroban Stellar Asset Contract (SAC) ID for an asset
+  getAssetContractId(assetCode, network = this.network, customIssuer = null) {
+    return getAssetContractId(assetCode, network, customIssuer);
+  }
+
   // Register declarative payment intent (pending execution until conditions & trigger)
   async createPaymentIntent(intentData) {
     const intentId = `kpay-${Date.now()}`;
+    const tokenCode = intentData?.token || 'XLM';
+    let tokenContractId = null;
+    try {
+      tokenContractId = this.getAssetContractId(tokenCode, this.network);
+    } catch (_) {
+      tokenContractId = null;
+    }
     return {
       success: true,
       intentId,
+      tokenContractId,
       transactionHash: null,
       gasUsed: '100 Stroops (0.00001 XLM)',
       isPathPayment: !!intentData.isPathPayment,
