@@ -1,6 +1,7 @@
 import React, { createContext, useReducer, useEffect, useCallback } from 'react';
 import stellarService from '../services/stellarService';
 import firebaseService from '../services/firebaseService';
+import { subscribeLedgerStream } from '../utils/ledgerStream';
 
 const AppContext = createContext();
 
@@ -473,14 +474,25 @@ export function AppProvider({ children }) {
     return `https://stellar.expert/explorer/testnet/${type}/${hash}`;
   };
 
-  // Network telemetry polling
+  // Real-time Horizon SSE ledger stream with automatic 15s polling fallback
   useEffect(() => {
     loadNetworkStats();
-    const interval = setInterval(() => {
-      loadNetworkStats();
-    }, 15000);
 
-    return () => clearInterval(interval);
+    const unsubscribe = subscribeLedgerStream({
+      streamFactory: (onLedger, onError) => stellarService.streamLedgers(onLedger, onError),
+      onLedger: (ledgerStats) => {
+        dispatch({
+          type: 'SET_NETWORK_STATS',
+          payload: ledgerStats
+        });
+      },
+      pollFn: loadNetworkStats,
+      pollIntervalMs: 15000
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, [loadNetworkStats]);
 
   // Wallet-scoped Firestore subscription & Horizon balance polling
