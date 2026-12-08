@@ -342,6 +342,7 @@ export function AppProvider({ children }) {
             reclaimDays: intentData.reclaimDays || '30',
             conditionType: intentData.conditionType,
             conditionValue: intentData.conditionValue,
+            minConfidence: Number(intentData.minConfidence) || 75,
             status: 'pending',
             onChain: false,
             createdAt: new Date().toISOString(),

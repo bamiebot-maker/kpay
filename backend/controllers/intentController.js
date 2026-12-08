@@ -22,13 +22,18 @@ class IntentController {
                 isClaimableBalance = false,
                 reclaimDays = '30',
                 conditionType,
-                conditionValue
+                conditionValue,
+                minConfidence
             } = req.body;
             
             // Validate input
             if (!receiver || !amount || conditionType === undefined) {
                 return res.status(400).json({ error: 'Missing required fields: receiver, amount, conditionType' });
             }
+            
+            const parsedMinConfidence = Number.isFinite(Number(minConfidence))
+                ? Math.min(95, Math.max(70, Math.round(Number(minConfidence))))
+                : 75;
             
             // Generate Stellar intent ID
             const intentId = `kpay-${Date.now()}`;
@@ -45,6 +50,7 @@ class IntentController {
                 reclaimDays: reclaimDays.toString(),
                 conditionType,
                 conditionValue,
+                minConfidence: parsedMinConfidence,
                 status: 'pending',
                 onChain: false,
                 createdAt: new Date().toISOString(),
