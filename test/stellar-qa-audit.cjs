@@ -68,6 +68,42 @@ async function runQAAudit() {
         assert(contractCode.includes('require_auth()'), 'QA-SC-006', 'Contract enforces Stellar Address::require_auth() security');
     }
 
+    // 2b. Soroban Testnet Deployment Metadata Schema Audit
+    console.log('\n--- 2b. SOROBAN TESTNET DEPLOYMENT METADATA AUDIT ---');
+    const deployedJsonPath = path.join(rootDir, 'contracts', 'soroban_kpay', 'deployed.testnet.json');
+    const deployedJsonExists = fs.existsSync(deployedJsonPath);
+    assert(deployedJsonExists, 'QA-DEP-001', 'deployed.testnet.json exists at contracts/soroban_kpay/deployed.testnet.json');
+
+    if (deployedJsonExists) {
+        let deployedMeta = null;
+        try {
+            deployedMeta = JSON.parse(fs.readFileSync(deployedJsonPath, 'utf8'));
+        } catch (e) {
+            deployedMeta = null;
+        }
+        assert(deployedMeta !== null && typeof deployedMeta === 'object', 'QA-DEP-002', 'deployed.testnet.json contains valid JSON object');
+        if (deployedMeta) {
+            assert(/^C[A-Z2-7]{55}$/.test(deployedMeta.contractId || ''), 'QA-DEP-003', 'deployed.testnet.json contractId is a valid 56-char Soroban C... ID');
+            assert(/^[0-9a-f]{64}$/.test(deployedMeta.wasmHash || ''), 'QA-DEP-004', 'deployed.testnet.json wasmHash is a valid 64-char SHA-256 hex digest');
+            assert(Number.isInteger(deployedMeta.wasmBytes) && deployedMeta.wasmBytes > 0, 'QA-DEP-005', 'deployed.testnet.json wasmBytes is a positive integer');
+            assert(/^G[A-Z2-7]{55}$/.test(deployedMeta.adminAddress || ''), 'QA-DEP-006', 'deployed.testnet.json adminAddress is a valid Stellar G... public key');
+            assert(
+                /^[0-9a-f]{64}$/.test(deployedMeta.uploadTxHash || '') &&
+                /^[0-9a-f]{64}$/.test(deployedMeta.deployTxHash || '') &&
+                /^[0-9a-f]{64}$/.test(deployedMeta.initTxHash || ''),
+                'QA-DEP-007',
+                'deployed.testnet.json upload/deploy/init transaction hashes are valid 64-char hex strings'
+            );
+            assert(
+                typeof deployedMeta.rpcUrl === 'string' && deployedMeta.rpcUrl.startsWith('https://') &&
+                typeof deployedMeta.explorerUrl === 'string' && deployedMeta.explorerUrl.startsWith('https://') &&
+                !Number.isNaN(Date.parse(deployedMeta.deployedAt || '')),
+                'QA-DEP-008',
+                'deployed.testnet.json rpcUrl, explorerUrl, and deployedAt ISO timestamp are valid'
+            );
+        }
+    }
+
     // 3. Frontend Stellar Dependencies & Wallet Checks
     console.log('\n--- 3. FRONTEND STELLAR INTEGRATION AUDIT ---');
     const frontendPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'frontend', 'package.json'), 'utf8'));
