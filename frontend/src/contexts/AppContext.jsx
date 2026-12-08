@@ -163,6 +163,10 @@ function appReducer(state, action) {
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
   const [isWalletModalOpen, setIsWalletModalOpen] = React.useState(false);
+  const [isOnline, setIsOnline] = React.useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [horizonReachable, setHorizonReachable] = React.useState(true);
 
   const openWalletModal = useCallback(() => setIsWalletModalOpen(true), []);
   const closeWalletModal = useCallback(() => setIsWalletModalOpen(false), []);
@@ -473,6 +477,37 @@ export function AppProvider({ children }) {
     return `https://stellar.expert/explorer/testnet/${type}/${hash}`;
   };
 
+  // Browser online/offline & Horizon health tracking
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    let cancelled = false;
+    const checkHorizon = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (!cancelled) setHorizonReachable(false);
+        return;
+      }
+      try {
+        const res = await fetch(`${STELLAR_NETWORKS.testnet.horizonUrl}/`, { method: 'GET' });
+        if (!cancelled) setHorizonReachable(res.ok);
+      } catch {
+        if (!cancelled) setHorizonReachable(false);
+      }
+    };
+
+    checkHorizon();
+    const healthTimer = setInterval(checkHorizon, 30000);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      clearInterval(healthTimer);
+    };
+  }, []);
+
   // Network telemetry polling
   useEffect(() => {
     loadNetworkStats();
@@ -532,6 +567,8 @@ export function AppProvider({ children }) {
   const value = {
     state,
     dispatch,
+    isOnline,
+    horizonReachable,
     isWalletModalOpen,
     openWalletModal,
     closeWalletModal,
