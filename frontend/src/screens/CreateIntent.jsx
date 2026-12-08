@@ -7,12 +7,15 @@ import {
   ArrowRight,
   ArrowRightLeft,
   ShieldCheck,
-  Coins
+  Coins,
+  Cpu,
+  AlertTriangle,
+  RefreshCw
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
 
 const CreateIntent = () => {
-  const { createIntent } = useContext(AppContext);
+  const { state, createIntent } = useContext(AppContext);
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -37,6 +40,25 @@ const CreateIntent = () => {
   });
 
   const [isCreating, setIsCreating] = useState(false);
+  const [feeEstimate, setFeeEstimate] = useState(null);
+  const [estimatingFees, setEstimatingFees] = useState(false);
+
+  const runFeeSimulation = async () => {
+    setEstimatingFees(true);
+    try {
+      const res = await stellarService.estimateSorobanFees({
+        sourcePublicKey: state?.user?.address || undefined,
+        baseFeeStroops: state?.networkStats?.gasPrice?.current || 100
+      });
+      setFeeEstimate(res);
+    } finally {
+      setEstimatingFees(false);
+    }
+  };
+
+  useEffect(() => {
+    runFeeSimulation();
+  }, [state?.user?.address, formData.isPathPayment, formData.isClaimableBalance]);
 
   // Update path payment preview when assets change and amount is entered
   useEffect(() => {
@@ -340,6 +362,75 @@ const CreateIntent = () => {
             </div>
           </div>
         )}
+
+        {/* Pre-Submission Soroban Resource & Fee Estimator Panel */}
+        <div className="p-4 rounded-2xl bg-[#101412] border border-white/[0.06] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <Cpu className="w-4 h-4 text-[#B9F046]" />
+              <span className="text-xs font-bold text-white">Soroban Simulation Resource &amp; Fee Estimate</span>
+            </div>
+            <button
+              type="button"
+              onClick={runFeeSimulation}
+              disabled={estimatingFees}
+              className="px-2.5 py-1 rounded-lg bg-[#161C18] border border-white/[0.08] hover:border-[#B9F046]/40 text-[11px] font-bold text-gray-300 hover:text-white flex items-center space-x-1"
+            >
+              <RefreshCw className={`w-3 h-3 ${estimatingFees ? 'animate-spin' : ''}`} />
+              <span>{estimatingFees ? 'Simulating...' : 'Re-estimate'}</span>
+            </button>
+          </div>
+
+          {feeEstimate ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+                <div className="p-2.5 rounded-xl bg-[#161C18] border border-white/[0.04]">
+                  <div className="text-[10px] text-[#8E9893] uppercase">Est. Total Fee</div>
+                  <div className="text-[#B9F046] font-bold mt-0.5">
+                    {feeEstimate.totalFeeStroops.toLocaleString()} stroops
+                  </div>
+                  <div className="text-[10px] text-gray-400">{feeEstimate.totalFeeXlm} XLM</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#161C18] border border-white/[0.04]">
+                  <div className="text-[10px] text-[#8E9893] uppercase">CPU Insns</div>
+                  <div className="text-white font-bold mt-0.5">
+                    {feeEstimate.cpuInstructions.toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-gray-400">Soroban VM</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#161C18] border border-white/[0.04]">
+                  <div className="text-[10px] text-[#8E9893] uppercase">Read Bytes</div>
+                  <div className="text-white font-bold mt-0.5">
+                    {feeEstimate.readBytes.toLocaleString()} B
+                  </div>
+                  <div className="text-[10px] text-gray-400">Ledger I/O</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#161C18] border border-white/[0.04]">
+                  <div className="text-[10px] text-[#8E9893] uppercase">Write Bytes</div>
+                  <div className="text-white font-bold mt-0.5">
+                    {feeEstimate.writeBytes.toLocaleString()} B
+                  </div>
+                  <div className="text-[10px] text-gray-400">State Write</div>
+                </div>
+              </div>
+
+              {feeEstimate.warnings && feeEstimate.warnings.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-400/10 border border-amber-400/25 space-y-1">
+                  {feeEstimate.warnings.map((warn, idx) => (
+                    <div key={idx} className="flex items-start space-x-2 text-[11px] text-amber-200">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300 flex-shrink-0 mt-0.5" />
+                      <span>{warn}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="text-xs text-[#8E9893] font-mono">
+              Running Soroban RPC pre-submission simulation...
+            </div>
+          )}
+        </div>
 
         {/* Submit */}
         <button

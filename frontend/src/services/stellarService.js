@@ -7,6 +7,12 @@ import {
   getNetworkDetails as getFreighterNetworkDetails,
   signTransaction as signFreighterTx
 } from '@stellar/freighter-api';
+import {
+  KPAY_CONTRACT_ID,
+  DEFAULT_SOROBAN_RPC_URL,
+  estimateSorobanFees as runEstimateSorobanFees,
+  stroopsToXlm
+} from './sorobanFeeEstimator';
 
 // Well-known Stellar Testnet USDC issuer (Circle / Stellar Development Foundation testnet faucet)
 const TESTNET_ASSETS = {
@@ -787,6 +793,20 @@ class StellarService {
   isContractInitialized() {
     return true;
   }
+
+  // Pre-submission Soroban simulation resource & fee estimator
+  async estimateSorobanFees(options = {}) {
+    return runEstimateSorobanFees({
+      contractId: options.contractId || KPAY_CONTRACT_ID,
+      method: options.method || 'get_intent_count',
+      args: options.args || [],
+      sourcePublicKey: options.sourcePublicKey || this.publicKey || undefined,
+      rpcUrl: options.rpcUrl || DEFAULT_SOROBAN_RPC_URL,
+      baseFeeStroops: options.baseFeeStroops || 100,
+      sdk: StellarSdk
+    });
+  }
 }
 
+export { stroopsToXlm };
 export default new StellarService();
