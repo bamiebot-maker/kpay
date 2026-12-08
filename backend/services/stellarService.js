@@ -1,12 +1,160 @@
 /**
  * Stellar Service for KPay Backend
- * Interacts with Stellar Horizon API (Testnet / Mainnet)
- * Features: Fee stats, Network stats, Account Balances, SDEX Path Payments, Claimable Balances
+ * Interacts with Stellar Horizon API & Soroban RPC (Testnet / Mainnet)
+ * Features: Multi-endpoint failover, Fee stats, Network stats, Account Balances, SDEX Path Payments
  */
 class StellarBackendService {
-    constructor() {
-        this.horizonUrl = 'https://horizon-testnet.stellar.org';
+    constructor(options = {}) {
+        const primaryHorizon = (
+            options.horizonUrl ||
+            process.env.STELLAR_HORIZON_URL ||
+            'https://horizon-testnet.stellar.org'
+        ).replace(/\/$/, '');
+        const fallbackHorizon = (
+            options.horizonFallbackUrl ||
+            process.env.STELLAR_HORIZON_FALLBACK_URL ||
+            ''
+        ).replace(/\/$/, '');
+
+        const primaryRpc = (
+            options.sorobanRpcUrl ||
+            process.env.STELLAR_RPC_URL ||
+            'https://soroban-testnet.stellar.org'
+        ).replace(/\/$/, '');
+        const fallbackRpc = (
+            options.sorobanRpcFallbackUrl ||
+            process.env.STELLAR_RPC_FALLBACK_URL ||
+            ''
+        ).replace(/\/$/, '');
+
+        this.horizonUrl = primaryHorizon;
+        this.horizonEndpoints = fallbackHorizon && fallbackHorizon !== primaryHorizon
+            ? [primaryHorizon, fallbackHorizon]
+            : [primaryHorizon];
+        this.rpcEndpoints = fallbackRpc && fallbackRpc !== primaryRpc
+            ? [primaryRpc, fallbackRpc]
+            : [primaryRpc];
+
         this.networkPassphrase = 'Test SDF Network ; September 2015';
+        this.timeoutMs = options.timeoutMs || 3500;
+
+        this.endpointState = {
+            horizon: {
+                primary: this.horizonEndpoints[0],
+                fallback: this.horizonEndpoints[1] || null,
+                active: this.horizonEndpoints[0],
+                status: 'unknown',
+                latencyMs: null,
+                failoverCount: 0,
+                lastCheckedAt: null,
+                lastError: null
+            },
+            sorobanRpc: {
+                primary: this.rpcEndpoints[0],
+                fallback: this.rpcEndpoints[1] || null,
+                active: this.rpcEndpoints[0],
+                status: 'unknown',
+                latencyMs: null,
+                failoverCount: 0,
+                lastCheckedAt: null,
+                lastError: null
+            }
+        };
+    }
+
+    getActiveHorizonUrl() {
+        return this.endpointState.horizon.active;
+    }
+
+    getActiveRpcUrl() {
+        return this.endpointState.sorobanRpc.active;
+    }
+
+    getEndpointHealth() {
+        return {
+            horizon: { ...this.endpointState.horizon },
+            sorobanRpc: { ...this.endpointState.sorobanRpc }
+        };
+    }
+
+    /**
+     * Execute an HTTP request against primary endpoint, retrying once against
+     * the configured secondary endpoint on timeout, network error, or HTTP 5xx.
+     */
+    async fetchWithFailover(kind, pathOrEmpty, init = {}, timeoutMs = this.timeoutMs) {
+        const endpoints = kind === 'sorobanRpc' ? this.rpcEndpoints : this.horizonEndpoints;
+        const state = this.endpointState[kind];
+        let lastError = null;
+
+        for (let i = 0; i < endpoints.length; i++) {
+            const baseUrl = endpoints[i];
+            const url = pathOrEmpty ? `${baseUrl}${pathOrEmpty}` : baseUrl;
+            const startedAt = Date.now();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+            try {
+                const res = await fetch(url, { ...init, signal: controller.signal });
+                clearTimeout(timer);
+                const latencyMs = Date.now() - startedAt;
+
+                if (res.status >= 500 && i + 1 < endpoints.length) {
+                    state.failoverCount += 1;
+                    state.lastError = `HTTP ${res.status} from ${baseUrl}`;
+                    continue;
+                }
+
+                state.active = baseUrl;
+                state.latencyMs = latencyMs;
+                state.lastCheckedAt = new Date().toISOString();
+                if (res.ok) {
+                    state.status = i === 0 ? 'healthy' : 'failover_active';
+                    state.lastError = null;
+                } else if (res.status >= 500) {
+                    state.status = 'degraded';
+                    state.lastError = `HTTP ${res.status}`;
+                } else {
+                    state.status = 'healthy';
+                }
+                return res;
+            } catch (err) {
+                clearTimeout(timer);
+                lastError = err;
+                state.lastError = err.message || String(err);
+                if (i + 1 < endpoints.length) {
+                    state.failoverCount += 1;
+                    continue;
+                }
+            }
+        }
+
+        state.status = 'down';
+        state.lastCheckedAt = new Date().toISOString();
+        throw lastError || new Error(`All ${kind} endpoints failed`);
+    }
+
+    /**
+     * Execute a Soroban JSON-RPC call (e.g. getHealth, simulateTransaction)
+     * with single-retry failover to the secondary RPC endpoint.
+     */
+    async rpcCall(method, params = undefined, timeoutMs = this.timeoutMs) {
+        const payload = { jsonrpc: '2.0', id: 1, method };
+        if (params !== undefined) payload.params = params;
+
+        const res = await this.fetchWithFailover(
+            'sorobanRpc',
+            '',
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            },
+            timeoutMs
+        );
+        if (!res.ok) {
+            throw new Error(`Soroban RPC ${method} returned HTTP ${res.status}`);
+        }
+        return await res.json();
     }
 
     /**
@@ -14,11 +162,7 @@ class StellarBackendService {
      */
     async getFeeStats() {
         try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-            const res = await fetch(`${this.horizonUrl}/fee_stats`, { signal: controller.signal });
-            clearTimeout(timeoutId);
+            const res = await this.fetchWithFailover('horizon', '/fee_stats');
 
             if (res.ok) {
                 const data = await res.json();
@@ -51,11 +195,7 @@ class StellarBackendService {
      */
     async getNetworkStats() {
         try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-            const res = await fetch(`${this.horizonUrl}/ledgers?order=desc&limit=1`, { signal: controller.signal });
-            clearTimeout(timeoutId);
+            const res = await this.fetchWithFailover('horizon', '/ledgers?order=desc&limit=1');
 
             if (res.ok) {
                 const data = await res.json();
@@ -94,7 +234,7 @@ class StellarBackendService {
      */
     async getAccountBalance(publicKey) {
         try {
-            const res = await fetch(`${this.horizonUrl}/accounts/${publicKey}`);
+            const res = await this.fetchWithFailover('horizon', `/accounts/${publicKey}`);
             if (res.ok) {
                 const data = await res.json();
                 const balances = {};
@@ -119,19 +259,15 @@ class StellarBackendService {
      */
     async findPaymentPaths(sourceAsset = 'native', destinationAsset = 'native', destinationAmount = '10') {
         try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 3500);
-
-            let url = `${this.horizonUrl}/paths/strict-receive?destination_amount=${encodeURIComponent(destinationAmount)}`;
+            let path = `/paths/strict-receive?destination_amount=${encodeURIComponent(destinationAmount)}`;
             if (destinationAsset === 'native') {
-                url += `&destination_asset_type=native`;
+                path += `&destination_asset_type=native`;
             } else {
-                url += `&destination_asset_type=credit_alphanum4&destination_asset_code=${destinationAsset}&destination_asset_issuer=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`;
+                path += `&destination_asset_type=credit_alphanum4&destination_asset_code=${destinationAsset}&destination_asset_issuer=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`;
             }
-            url += `&source_assets=native`;
+            path += `&source_assets=native`;
 
-            const res = await fetch(url, { signal: controller.signal });
-            clearTimeout(timeoutId);
+            const res = await this.fetchWithFailover('horizon', path);
 
             if (res.ok) {
                 const data = await res.json();
@@ -157,4 +293,6 @@ class StellarBackendService {
     }
 }
 
-module.exports = new StellarBackendService();
+const defaultInstance = new StellarBackendService();
+defaultInstance.StellarBackendService = StellarBackendService;
+module.exports = defaultInstance;

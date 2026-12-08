@@ -17,13 +17,84 @@ const TESTNET_ASSETS = {
 
 class StellarService {
   constructor() {
-    this.horizonUrl = 'https://horizon-testnet.stellar.org';
+    const env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+    const primaryHorizon = (env.VITE_STELLAR_HORIZON_URL || 'https://horizon-testnet.stellar.org').replace(/\/$/, '');
+    const fallbackHorizon = (env.VITE_STELLAR_HORIZON_FALLBACK_URL || '').replace(/\/$/, '');
+    const primaryRpc = (env.VITE_STELLAR_RPC_URL || 'https://soroban-testnet.stellar.org').replace(/\/$/, '');
+    const fallbackRpc = (env.VITE_STELLAR_RPC_FALLBACK_URL || '').replace(/\/$/, '');
+
+    this.horizonUrl = primaryHorizon;
+    this.horizonEndpoints = fallbackHorizon && fallbackHorizon !== primaryHorizon
+      ? [primaryHorizon, fallbackHorizon]
+      : [primaryHorizon];
+    this.rpcEndpoints = fallbackRpc && fallbackRpc !== primaryRpc
+      ? [primaryRpc, fallbackRpc]
+      : [primaryRpc];
+    this.activeRpcUrl = primaryRpc;
+    this.endpointMetrics = {
+      horizon: { active: primaryHorizon, latencyMs: null, failoverCount: 0, status: 'unknown' },
+      sorobanRpc: { active: primaryRpc, latencyMs: null, failoverCount: 0, status: 'unknown' }
+    };
+
     this.server = new StellarSdk.Horizon.Server(this.horizonUrl);
     this.networkPassphrase = StellarSdk.Networks.TESTNET;
     this.walletType = null; // 'freighter' | 'testnet_keypair'
     this.publicKey = null;
     this.secretKey = null; // Stored locally only for ephemeral Testnet Sandbox keypair
     this.network = 'TESTNET';
+  }
+
+  /**
+   * Fetch against primary Horizon or Soroban RPC endpoint, retrying once
+   * against the configured fallback mirror on timeout, network error, or 5xx.
+   */
+  async fetchEndpointWithFailover(kind, pathOrEmpty = '', init = {}, timeoutMs = 4000) {
+    const endpoints = kind === 'sorobanRpc' ? this.rpcEndpoints : this.horizonEndpoints;
+    const metrics = this.endpointMetrics[kind];
+    let lastError = null;
+
+    for (let i = 0; i < endpoints.length; i++) {
+      const base = endpoints[i];
+      const url = pathOrEmpty ? `${base}${pathOrEmpty}` : base;
+      const started = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...init, signal: controller.signal });
+        clearTimeout(timer);
+        if (res.status >= 500 && i + 1 < endpoints.length) {
+          metrics.failoverCount += 1;
+          continue;
+        }
+        metrics.active = base;
+        metrics.latencyMs = Date.now() - started;
+        metrics.status = res.ok ? (i === 0 ? 'healthy' : 'failover_active') : 'degraded';
+        if (kind === 'horizon' && base !== this.horizonUrl) {
+          this.horizonUrl = base;
+          this.server = new StellarSdk.Horizon.Server(base);
+        }
+        if (kind === 'sorobanRpc') {
+          this.activeRpcUrl = base;
+        }
+        return res;
+      } catch (err) {
+        clearTimeout(timer);
+        lastError = err;
+        if (i + 1 < endpoints.length) {
+          metrics.failoverCount += 1;
+          continue;
+        }
+      }
+    }
+    metrics.status = 'down';
+    throw lastError || new Error(`All ${kind} endpoints failed`);
+  }
+
+  getEndpointMetrics() {
+    return {
+      horizon: { ...this.endpointMetrics.horizon },
+      sorobanRpc: { ...this.endpointMetrics.sorobanRpc }
+    };
   }
 
   // Check if Freighter extension is installed (supports @stellar/freighter-api v6 object return)
