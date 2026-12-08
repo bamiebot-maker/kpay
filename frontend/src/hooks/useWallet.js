@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import stellarService from '../services/stellarService';
+import { useToast } from '../contexts/ToastContext';
 
 export const useWallet = () => {
+  const toast = useToast();
   const [account, setAccount] = useState(null);
   const [balance, setBalance] = useState('0 XLM');
   const [network, setNetwork] = useState('Stellar Testnet');
@@ -23,12 +25,12 @@ export const useWallet = () => {
         localStorage.setItem('kpay-connected', 'true');
         return res;
       } else {
-        alert(res.error || 'Failed to connect Stellar wallet');
+        toast.error(res.error || 'Failed to connect Stellar wallet');
         return res;
       }
     } catch (error) {
       console.error('Failed to connect Stellar wallet:', error);
-      alert('Failed to connect wallet. Please try again.');
+      toast.error('Failed to connect wallet. Please try again.');
       return { success: false, error: error.message };
     } finally {
       setIsLoading(false);

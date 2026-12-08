@@ -1,6 +1,7 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
+import { useToast } from '../contexts/ToastContext';
 import {
   Zap,
   Sparkles,
@@ -13,6 +14,7 @@ import stellarService from '../services/stellarService';
 
 const CreateIntent = () => {
   const { createIntent } = useContext(AppContext);
+  const toast = useToast();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
@@ -89,12 +91,12 @@ const CreateIntent = () => {
     e.preventDefault();
 
     if (!formData.receiver || !formData.receiver.startsWith('G')) {
-      alert('Please enter a valid Stellar Public Key starting with "G" (or select a preset)');
+      toast.warning('Please enter a valid Stellar Public Key starting with "G" (or select a preset)');
       return;
     }
 
     if (!swarmAnalysis?.recommended) {
-      alert('Swarm analysis does not recommend execution with current parameters. Adjust condition.');
+      toast.warning('Swarm analysis does not recommend execution with current parameters. Adjust condition.');
       return;
     }
 
@@ -107,14 +109,14 @@ const CreateIntent = () => {
       });
 
       if (result.success) {
-        alert('🎉 Stellar Intent registered successfully! Monitored by KPay 25-Bot Swarm.');
+        toast.success('Stellar Intent registered successfully! Monitored by KPay 25-Bot Swarm.');
         navigate('/active-intents');
       } else {
-        alert(result.error || 'Failed to register intent');
+        toast.error(result.error || 'Failed to register intent');
       }
     } catch (error) {
       console.error('Error creating intent:', error);
-      alert('Failed to create intent. Please try again.');
+      toast.error('Failed to create intent. Please try again.');
     } finally {
       setIsCreating(false);
     }

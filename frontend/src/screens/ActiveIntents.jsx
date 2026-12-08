@@ -1,27 +1,34 @@
 import React, { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
+import { useToast } from '../contexts/ToastContext';
 import { Clock, Play, X, PlusCircle, ExternalLink, Sparkles } from 'lucide-react';
 
 const ActiveIntents = () => {
   const { state, executeIntent, cancelIntent } = useContext(AppContext);
+  const toast = useToast();
   const [processingId, setProcessingId] = useState(null);
 
   const activeIntents = state.recentIntents.filter(intent => intent.status === 'pending');
 
   const handleExecute = async (intentId) => {
-    if (window.confirm('Trigger immediate execution of this intent on Stellar?')) {
+    const confirmed = await toast.confirm({
+      title: 'Execute Intent Now',
+      message: 'Trigger immediate execution of this intent on Stellar Testnet?',
+      confirmLabel: 'Execute Now'
+    });
+    if (confirmed) {
       setProcessingId(intentId);
       try {
         const result = await executeIntent(intentId);
         if (result.success) {
-          alert(`✅ Intent confirmed on Stellar Testnet!\nTx: ${result.transactionHash}`);
+          toast.success(`Intent confirmed on Stellar Testnet!\nTx: ${result.transactionHash}`);
         } else {
-          alert(result.error || 'Execution failed');
+          toast.error(result.error || 'Execution failed');
         }
       } catch (error) {
         console.error('Error executing intent:', error);
-        alert('Execution failed. Please try again.');
+        toast.error('Execution failed. Please try again.');
       } finally {
         setProcessingId(null);
       }
@@ -29,17 +36,23 @@ const ActiveIntents = () => {
   };
 
   const handleCancel = async (intentId) => {
-    if (window.confirm('Cancel this pending intent?')) {
+    const confirmed = await toast.confirm({
+      title: 'Cancel Pending Intent',
+      message: 'Are you sure you want to cancel this pending payment intent?',
+      confirmLabel: 'Cancel Intent',
+      tone: 'danger'
+    });
+    if (confirmed) {
       setProcessingId(intentId);
       try {
         const result = await cancelIntent(intentId);
         if (result.success) {
-          alert('Intent cancelled.');
+          toast.info('Intent cancelled.');
         } else {
-          alert(result.error || 'Failed to cancel');
+          toast.error(result.error || 'Failed to cancel');
         }
       } catch (e) {
-        alert('Failed to cancel');
+        toast.error('Failed to cancel');
       } finally {
         setProcessingId(null);
       }

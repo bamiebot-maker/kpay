@@ -1,6 +1,7 @@
 import React, { useContext, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
+import { useToast } from '../contexts/ToastContext';
 import {
   Zap,
   ArrowRight,
@@ -25,6 +26,7 @@ import stellarService from '../services/stellarService';
 
 const Dashboard = () => {
   const { state, fundWithFriendbot, createIntent, executeIntent, openWalletModal } = useContext(AppContext);
+  const toast = useToast();
   const { analytics, recentIntents, networkStats, user, marketData } = state;
 
   const [copied, setCopied] = useState(false);
@@ -63,11 +65,11 @@ const Dashboard = () => {
   const handleKeypadConvertSubmit = async () => {
     const amt = parseFloat(keypadAmount);
     if (!amt || amt <= 0) {
-      alert('Enter an amount greater than 0.');
+      toast.warning('Enter an amount greater than 0.');
       return;
     }
     if (!user.address) {
-      alert('Please connect Freighter, link a Stellar address, or launch Sandbox first.');
+      toast.warning('Please connect Freighter, link a Stellar address, or launch Sandbox first.');
       return;
     }
     setIsSubmittingSwap(true);
@@ -82,11 +84,11 @@ const Dashboard = () => {
         conditionValue: ''
       });
       if (res && res.success) {
-        alert(`🎉 Created SDEX convert intent for ${keypadAmount} ${convertFrom} ➔ ${convertTo}!`);
+        toast.success(`Created SDEX convert intent for ${keypadAmount} ${convertFrom} ➔ ${convertTo}!`);
         setKeypadAmount('0');
         setShowConvertModal(false);
       } else {
-        alert(res?.error || 'Failed to create conversion intent.');
+        toast.error(res?.error || 'Failed to create conversion intent.');
       }
     } finally {
       setIsSubmittingSwap(false);
@@ -106,7 +108,7 @@ const Dashboard = () => {
     try {
       const res = await fundWithFriendbot();
       if (res && res.success) {
-        alert('🎉 Added 10,000 XLM from Stellar Friendbot!');
+        toast.success('Added 10,000 XLM from Stellar Friendbot!');
       }
     } finally {
       setFunding(false);
@@ -118,9 +120,9 @@ const Dashboard = () => {
     try {
       const res = await executeIntent(intentId);
       if (res && res.success) {
-        alert(`✅ Settled on Stellar Testnet!\nTx Hash: ${res.transactionHash}\nOperation: ${res.operationType || 'payment'}`);
+        toast.success(`Settled on Stellar Testnet!\nTx Hash: ${res.transactionHash}\nOperation: ${res.operationType || 'payment'}`);
       } else {
-        alert(res?.error || 'Execution failed on Stellar Testnet');
+        toast.error(res?.error || 'Execution failed on Stellar Testnet');
       }
     } finally {
       setExecutingId(null);
@@ -130,11 +132,11 @@ const Dashboard = () => {
   const handleQuickSwapSubmit = async (e) => {
     e.preventDefault();
     if (!swapForm.receiver || !swapForm.receiver.startsWith('G')) {
-      alert('Please enter a valid recipient Stellar address starting with "G".');
+      toast.warning('Please enter a valid recipient Stellar address starting with "G".');
       return;
     }
     if (!swapForm.amount || parseFloat(swapForm.amount) <= 0) {
-      alert('Please enter an amount greater than 0.');
+      toast.warning('Please enter an amount greater than 0.');
       return;
     }
     setIsSubmittingSwap(true);
@@ -149,10 +151,10 @@ const Dashboard = () => {
         conditionValue: swapForm.conditionValue
       });
       if (res && res.success) {
-        alert(`🎉 Intent created: Send ${swapForm.amount} ${swapForm.fromAsset} ➔ Recipient receives ${swapForm.toAsset}`);
+        toast.success(`Intent created: Send ${swapForm.amount} ${swapForm.fromAsset} ➔ Recipient receives ${swapForm.toAsset}`);
         setSwapForm((prev) => ({ ...prev, amount: '', receiver: '' }));
       } else {
-        alert(res?.error || 'Failed to register intent.');
+        toast.error(res?.error || 'Failed to register intent.');
       }
     } finally {
       setIsSubmittingSwap(false);

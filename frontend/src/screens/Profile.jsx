@@ -1,9 +1,11 @@
 import React, { useContext, useState } from 'react';
 import { AppContext } from '../contexts/AppContext';
+import { useToast } from '../contexts/ToastContext';
 import { User, Copy, ExternalLink, Sparkles, Check } from 'lucide-react';
 
 const Profile = () => {
   const { state, fundWithFriendbot, openWalletModal } = useContext(AppContext);
+  const toast = useToast();
   const { user, isConnected } = state;
   const [copied, setCopied] = useState(false);
   const [funding, setFunding] = useState(false);
@@ -21,12 +23,12 @@ const Profile = () => {
     try {
       const res = await fundWithFriendbot();
       if (res.success) {
-        alert('✅ Received 10,000 XLM testnet funds!');
+        toast.success('Received 10,000 XLM testnet funds!');
       } else {
-        alert('Friendbot faucet: Testnet account is active.');
+        toast.info('Friendbot faucet: Testnet account is active.');
       }
     } catch (e) {
-      alert('Faucet request processed.');
+      toast.info('Faucet request processed.');
     } finally {
       setFunding(false);
     }
