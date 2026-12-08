@@ -769,6 +769,41 @@ class StellarService {
     };
   }
 
+  /**
+   * Subscribe to real-time Stellar Horizon SSE ledgers (`cursor("now")`).
+   * Returns an unsubscribe function that closes the underlying EventSource.
+   */
+  streamLedgers(onLedger, onError) {
+    if (!this.server || typeof this.server.ledgers !== 'function') {
+      if (typeof onError === 'function') {
+        onError(new Error('Horizon server ledger streaming unavailable'));
+      }
+      return () => {};
+    }
+
+    const close = this.server
+      .ledgers()
+      .cursor('now')
+      .stream({
+        onmessage: (ledger) => {
+          if (typeof onLedger === 'function') {
+            onLedger(ledger);
+          }
+        },
+        onerror: (error) => {
+          if (typeof onError === 'function') {
+            onError(error);
+          }
+        }
+      });
+
+    return () => {
+      if (typeof close === 'function') {
+        close();
+      }
+    };
+  }
+
   disconnect() {
     this.walletType = null;
     this.publicKey = null;
