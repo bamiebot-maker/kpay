@@ -57,7 +57,7 @@ class IntentController {
             intentData.swarmAnalysis = analysis;
             
             // Store intent persistently
-            this.storage.saveIntent(intentData);
+            await this.storage.saveIntent(intentData);
             
             res.json({
                 success: true,
@@ -83,7 +83,7 @@ class IntentController {
                 operationType
             } = req.body || {};
 
-            const intent = this.storage.getIntent(id);
+            const intent = await this.storage.getIntent(id);
             
             if (!intent) {
                 return res.status(404).json({ error: 'Intent not found' });
@@ -108,7 +108,7 @@ class IntentController {
             const isOnChain = hasValidClientHash && clientOnChain !== false;
             
             // Update intent persistently
-            const updated = this.storage.updateIntent(id, {
+            const updated = await this.storage.updateIntent(id, {
                 status: 'executed',
                 executedAt: new Date().toISOString(),
                 transactionHash: txHash,
@@ -145,7 +145,7 @@ class IntentController {
     cancelIntent = async (req, res) => {
         try {
             const { id } = req.params;
-            const intent = this.storage.getIntent(id);
+            const intent = await this.storage.getIntent(id);
             
             if (!intent) {
                 return res.status(404).json({ error: 'Intent not found' });
@@ -155,7 +155,7 @@ class IntentController {
                 return res.status(400).json({ error: `Intent is already ${intent.status}` });
             }
             
-            const updated = this.storage.updateIntent(id, {
+            const updated = await this.storage.updateIntent(id, {
                 status: 'cancelled',
                 cancelledAt: new Date().toISOString()
             });
@@ -172,10 +172,10 @@ class IntentController {
         }
     };
     
-    getUserIntents = (req, res) => {
+    getUserIntents = async (req, res) => {
         try {
             const { address } = req.params;
-            const allIntents = this.storage.getAllIntents();
+            const allIntents = await this.storage.getAllIntents();
             
             const userIntents = address
                 ? allIntents.filter(intent => intent.sender === address || intent.receiver === address)
@@ -196,7 +196,7 @@ class IntentController {
     getAnalytics = async (req, res) => {
         try {
             const networkStats = await stellarService.getNetworkStats();
-            const analytics = this.storage.getAnalytics();
+            const analytics = await this.storage.getAnalytics();
             
             res.json({
                 success: true,
@@ -211,9 +211,14 @@ class IntentController {
         }
     };
 
-    clearAllData = (req, res) => {
-        this.storage.clear();
-        res.json({ success: true, message: 'All mock and stored data cleared' });
+    clearAllData = async (req, res) => {
+        try {
+            await this.storage.clear();
+            res.json({ success: true, message: 'All mock and stored data cleared' });
+        } catch (error) {
+            console.error('Error clearing data:', error);
+            res.status(500).json({ error: 'Internal server error' });
+        }
     };
 }
 
