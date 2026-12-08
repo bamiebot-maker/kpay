@@ -1,4 +1,6 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
+import { formatStellarError } from './stellarErrorDecoder';
+export { formatStellarError };
 import albedo from '@albedo-link/intent';
 import {
   isConnected as isFreighterConnected,
@@ -516,7 +518,19 @@ class StellarService {
   }
 
   // Sign & submit a built Stellar Transaction via Freighter or Sandbox Keypair
+  formatError(err) {
+    return formatStellarError(err);
+  }
+
   async signAndSubmitTransaction(transaction) {
+    try {
+      return await this._signAndSubmitTransactionInner(transaction);
+    } catch (err) {
+      throw new Error(formatStellarError(err), { cause: err });
+    }
+  }
+
+  async _signAndSubmitTransactionInner(transaction) {
     if (this.walletType === 'freighter') {
       const signed = await signFreighterTx(transaction.toXDR(), {
         networkPassphrase: this.networkPassphrase,
@@ -702,7 +716,12 @@ class StellarService {
     txBuilder.addMemo(StellarSdk.Memo.text(`KPay:${shortId}`));
 
     const transaction = txBuilder.setTimeout(60).build();
-    const result = await this.signAndSubmitTransaction(transaction);
+    let result;
+    try {
+      result = await this.signAndSubmitTransaction(transaction);
+    } catch (err) {
+      throw new Error(formatStellarError(err), { cause: err });
+    }
 
     return {
       success: true,
