@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import SwarmConfidenceIndicator from './SwarmConfidenceIndicator';
-import { ExternalLink, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import ReceiptModal from './ReceiptModal';
+import { ExternalLink, CheckCircle2, Clock, XCircle, Receipt } from 'lucide-react';
 
 const IntentCard = ({ intent }) => {
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const getStatusBadge = (status) => {
     switch (status) {
       case 'executed':
@@ -118,6 +120,16 @@ const IntentCard = ({ intent }) => {
                   API TEST RUN
                 </span>
               )}
+              {intent.status === 'executed' && (
+                <button
+                  type="button"
+                  onClick={() => setIsReceiptOpen(true)}
+                  className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#1C231F] hover:bg-[#26302A] border border-white/[0.08] hover:border-[#B9F046]/40 text-[11px] font-bold text-white transition-all"
+                >
+                  <Receipt className="w-3 h-3 text-[#B9F046]" />
+                  <span>View Receipt</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -132,6 +144,12 @@ const IntentCard = ({ intent }) => {
           )}
         </div>
       </div>
+
+      <ReceiptModal
+        isOpen={isReceiptOpen}
+        onClose={() => setIsReceiptOpen(false)}
+        intent={intent}
+      />
     </div>
   );
 };
