@@ -361,4 +361,155 @@ mod test {
         let intent_id = client.create_intent(&sender, &receiver, &token_addr, &100, &0, &500);
         client.execute_intent(&intent_id, &admin);
     }
+
+    #[test]
+    #[should_panic(expected = "Unauthorized fee condition executor")]
+    fn test_unauthorized_stellar_fee_executor_panics() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let third_party = Address::generate(&env);
+        let (token_addr, _, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &500);
+        client.init(&admin);
+
+        // condition_type = 1 => ConditionType::StellarFee
+        let intent_id = client.create_intent(&sender, &receiver, &token_addr, &200, &1, &100);
+        client.execute_intent(&intent_id, &third_party);
+    }
+
+    #[test]
+    fn test_stellar_fee_executor_allows_admin_and_sender() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let (token_addr, token_client, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &1000);
+        client.init(&admin);
+
+        let id1 = client.create_intent(&sender, &receiver, &token_addr, &150, &1, &100);
+        assert!(client.execute_intent(&id1, &admin));
+
+        let id2 = client.create_intent(&sender, &receiver, &token_addr, &250, &1, &100);
+        assert!(client.execute_intent(&id2, &sender));
+
+        assert_eq!(token_client.balance(&receiver), 400);
+        assert_eq!(token_client.balance(&contract_id), 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "Only sender can trigger manual intent")]
+    fn test_unauthorized_manual_executor_third_party_panics() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let third_party = Address::generate(&env);
+        let (token_addr, _, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &500);
+        client.init(&admin);
+
+        // condition_type = 2 => ConditionType::Manual
+        let intent_id = client.create_intent(&sender, &receiver, &token_addr, &200, &2, &0);
+        client.execute_intent(&intent_id, &third_party);
+    }
+
+    #[test]
+    #[should_panic(expected = "Only sender can trigger manual intent")]
+    fn test_unauthorized_manual_executor_admin_panics() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let (token_addr, _, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &500);
+        client.init(&admin);
+
+        let intent_id = client.create_intent(&sender, &receiver, &token_addr, &200, &2, &0);
+        client.execute_intent(&intent_id, &admin);
+    }
+
+    #[test]
+    #[should_panic(expected = "Amount must be greater than zero")]
+    fn test_create_intent_zero_amount_panics() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let (token_addr, _, _) = setup_token(&env, &admin);
+
+        client.init(&admin);
+        client.create_intent(&sender, &receiver, &token_addr, &0, &2, &0);
+    }
+
+    #[test]
+    #[should_panic(expected = "Amount must be greater than zero")]
+    fn test_create_intent_negative_amount_panics() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let (token_addr, _, _) = setup_token(&env, &admin);
+
+        client.init(&admin);
+        client.create_intent(&sender, &receiver, &token_addr, &-50, &2, &0);
+    }
+
+    #[test]
+    #[should_panic(expected = "Only sender can cancel")]
+    fn test_non_sender_cancel_intent_panics() {
+        let env = Env::default();
+        env.mock_all_auths();
+
+        let contract_id = env.register_contract(None, KPayContract);
+        let client = KPayContractClient::new(&env, &contract_id);
+
+        let admin = Address::generate(&env);
+        let sender = Address::generate(&env);
+        let receiver = Address::generate(&env);
+        let intruder = Address::generate(&env);
+        let (token_addr, _, token_admin) = setup_token(&env, &admin);
+
+        token_admin.mint(&sender, &500);
+        client.init(&admin);
+
+        let intent_id = client.create_intent(&sender, &receiver, &token_addr, &300, &2, &0);
+        client.cancel_intent(&intent_id, &intruder);
+    }
 }
