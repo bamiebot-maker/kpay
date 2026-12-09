@@ -22,6 +22,7 @@ import {
   Delete
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
+import { validateStellarPublicKey } from '../utils/stellarAddress';
 
 const Dashboard = () => {
   const { state, fundWithFriendbot, createIntent, executeIntent, openWalletModal } = useContext(AppContext);
@@ -129,8 +130,9 @@ const Dashboard = () => {
 
   const handleQuickSwapSubmit = async (e) => {
     e.preventDefault();
-    if (!swapForm.receiver || !swapForm.receiver.startsWith('G')) {
-      alert('Please enter a valid recipient Stellar address starting with "G".');
+    const receiverCheck = validateStellarPublicKey(swapForm.receiver);
+    if (!receiverCheck.valid) {
+      alert(receiverCheck.error || 'Please enter a valid recipient Stellar public key (G...).');
       return;
     }
     if (!swapForm.amount || parseFloat(swapForm.amount) <= 0) {

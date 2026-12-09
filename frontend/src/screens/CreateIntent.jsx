@@ -7,9 +7,13 @@ import {
   ArrowRight,
   ArrowRightLeft,
   ShieldCheck,
-  Coins
+  Coins,
+  CheckCircle2,
+  AlertCircle,
+  Info
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
+import { validateStellarPublicKey, checkHorizonAccountStatus } from '../utils/stellarAddress';
 
 const CreateIntent = () => {
   const { createIntent } = useContext(AppContext);
@@ -37,6 +41,24 @@ const CreateIntent = () => {
   });
 
   const [isCreating, setIsCreating] = useState(false);
+  const [horizonStatus, setHorizonStatus] = useState(null);
+  const receiverValidation = validateStellarPublicKey(formData.receiver);
+
+  useEffect(() => {
+    if (!receiverValidation.valid) {
+      setHorizonStatus(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const status = await checkHorizonAccountStatus(formData.receiver);
+      if (!cancelled) setHorizonStatus(status);
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [formData.receiver, receiverValidation.valid]);
 
   // Update path payment preview when assets change and amount is entered
   useEffect(() => {
@@ -141,17 +163,50 @@ const CreateIntent = () => {
       <form onSubmit={handleSubmit} className="p-5 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06] space-y-5">
         {/* Recipient Address */}
         <div>
-          <label className="block text-xs font-bold text-[#8E9893] mb-2 uppercase tracking-wider">
-            Recipient Stellar Public Key (G...)
-          </label>
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-xs font-bold text-[#8E9893] uppercase tracking-wider">
+              Recipient Stellar Public Key (G...)
+            </label>
+            {receiverValidation.valid && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#B9F046]/15 text-[#B9F046] text-[11px] font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Valid StrKey
+              </span>
+            )}
+            {receiverValidation.status === 'invalid' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 text-[11px] font-bold">
+                <AlertCircle className="w-3.5 h-3.5" />
+                Invalid Key
+              </span>
+            )}
+          </div>
           <input
             type="text"
             value={formData.receiver}
             onChange={(e) => handleInputChange('receiver', e.target.value.trim())}
             placeholder="Enter recipient G... Stellar address"
-            className="w-full px-4 py-3 bg-[#101412] border border-white/[0.08] rounded-2xl text-white font-mono text-xs sm:text-sm focus:border-[#B9F046] focus:ring-1 focus:ring-[#B9F046] outline-none transition-all"
+            aria-invalid={receiverValidation.status === 'invalid'}
+            className={`w-full px-4 py-3 bg-[#101412] border rounded-2xl text-white font-mono text-xs sm:text-sm outline-none transition-all ${
+              receiverValidation.valid
+                ? 'border-[#B9F046]/60 focus:border-[#B9F046] focus:ring-1 focus:ring-[#B9F046]'
+                : receiverValidation.status === 'invalid'
+                  ? 'border-red-500/60 focus:border-red-400 focus:ring-1 focus:ring-red-400'
+                  : 'border-white/[0.08] focus:border-[#B9F046] focus:ring-1 focus:ring-[#B9F046]'
+            }`}
             required
           />
+          {receiverValidation.status === 'invalid' && (
+            <p className="mt-1.5 text-xs text-red-400 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{receiverValidation.error}</span>
+            </p>
+          )}
+          {receiverValidation.valid && horizonStatus?.status === 'unfunded' && (
+            <p className="mt-1.5 text-xs text-amber-300 flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              <span>{horizonStatus.note}</span>
+            </p>
+          )}
         </div>
 
         {/* Cross-Asset SDEX Path Payment Toggle */}
@@ -344,7 +399,7 @@ const CreateIntent = () => {
         {/* Submit */}
         <button
           type="submit"
-          disabled={isCreating || !swarmAnalysis?.recommended}
+          disabled={isCreating || !receiverValidation.valid || !swarmAnalysis?.recommended}
           className="w-full py-4 rounded-2xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] font-black text-base shadow-xl shadow-[#B9F046]/25 transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
         >
           {isCreating ? (
