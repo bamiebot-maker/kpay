@@ -2,6 +2,7 @@ import React, { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
 import IntentCard from '../components/IntentCard';
+import SkeletonCard from '../components/SkeletonCard';
 import { History as HistoryIcon, PlusCircle, ExternalLink } from 'lucide-react';
 
 const History = () => {
@@ -36,11 +37,15 @@ const History = () => {
 
       {/* Intents List */}
       <div className="space-y-3">
-        {historyIntents.map((intent) => (
-          <IntentCard key={intent.id} intent={intent} />
-        ))}
+        {state.loading?.userIntents && historyIntents.length === 0 ? (
+          <SkeletonCard variant="intent" count={3} />
+        ) : (
+          historyIntents.map((intent) => (
+            <IntentCard key={intent.id} intent={intent} />
+          ))
+        )}
 
-        {historyIntents.length === 0 && (
+        {!state.loading?.userIntents && historyIntents.length === 0 && (
           <div className="p-8 rounded-3xl bg-[#141916] border border-white/[0.06] text-center text-[#8E9893]">
             <HistoryIcon className="w-10 h-10 text-gray-600 mx-auto mb-2 opacity-60" />
             <p className="text-sm font-semibold text-white">No past transactions found yet</p>

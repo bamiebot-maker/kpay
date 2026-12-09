@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { AppContext } from '../contexts/AppContext';
 import { Cpu, ShieldCheck, Zap, Coins, TrendingUp } from 'lucide-react';
+import SkeletonCard from '../components/SkeletonCard';
 
 const Analytics = () => {
   const { state } = useContext(AppContext);
@@ -17,18 +18,24 @@ const Analytics = () => {
 
       {/* Main Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="p-5 rounded-2xl bg-[#141916] border border-white/[0.06] text-center">
-          <div className="text-3xl font-black text-[#B9F046] font-mono">{analytics.totalIntents}</div>
-          <div className="text-xs text-[#8E9893] mt-1">Total Payment Intents</div>
-        </div>
-        <div className="p-5 rounded-2xl bg-[#141916] border border-white/[0.06] text-center">
-          <div className="text-3xl font-black text-white font-mono">{analytics.executedIntents}</div>
-          <div className="text-xs text-[#8E9893] mt-1">Settled on Stellar Ledger</div>
-        </div>
-        <div className="p-5 rounded-2xl bg-[#141916] border border-white/[0.06] text-center">
-          <div className="text-3xl font-black text-[#B9F046] font-mono">{analytics.totalVolume} XLM</div>
-          <div className="text-xs text-[#8E9893] mt-1">Total Automated Volume</div>
-        </div>
+        {state.loading?.networkStats || state.loading?.userIntents ? (
+          <SkeletonCard variant="stat" count={3} />
+        ) : (
+          <>
+            <div className="p-5 rounded-2xl bg-[#141916] border border-white/[0.06] text-center min-h-[104px]">
+              <div className="text-3xl font-black text-[#B9F046] font-mono">{analytics.totalIntents}</div>
+              <div className="text-xs text-[#8E9893] mt-1">Total Payment Intents</div>
+            </div>
+            <div className="p-5 rounded-2xl bg-[#141916] border border-white/[0.06] text-center min-h-[104px]">
+              <div className="text-3xl font-black text-white font-mono">{analytics.executedIntents}</div>
+              <div className="text-xs text-[#8E9893] mt-1">Settled on Stellar Ledger</div>
+            </div>
+            <div className="p-5 rounded-2xl bg-[#141916] border border-white/[0.06] text-center min-h-[104px]">
+              <div className="text-3xl font-black text-[#B9F046] font-mono">{analytics.totalVolume} XLM</div>
+              <div className="text-xs text-[#8E9893] mt-1">Total Automated Volume</div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Stellar Ecosystem Advantages */}

@@ -1,6 +1,7 @@
 import React, { useContext, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
+import SkeletonCard from '../components/SkeletonCard';
 import {
   Zap,
   ArrowRight,
@@ -442,7 +443,9 @@ const Dashboard = () => {
         {/* Tab 2: Active Intents */}
         {activeTab === 'intents' && (
           <div className="space-y-2.5">
-            {recentIntents.map((intent) => (
+            {state.loading?.userIntents && recentIntents.length === 0 ? (
+              <SkeletonCard variant="row" count={3} />
+            ) : recentIntents.map((intent) => (
               <div key={intent.id} className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2.5">
@@ -772,7 +775,9 @@ const Dashboard = () => {
               <span className="text-xs font-bold text-[#8E9893] uppercase tracking-wider block">
                 Pending Automation Queue
               </span>
-              {recentIntents.slice(0, 2).map((intent) => (
+              {(state.loading?.userIntents || state.loading?.networkStats) && recentIntents.length === 0 ? (
+                <SkeletonCard variant="row" count={2} />
+              ) : recentIntents.slice(0, 2).map((intent) => (
                 <div key={intent.id} className="p-3 rounded-2xl bg-[#101412] border border-white/[0.04] flex items-center justify-between">
                   <div className="flex items-center space-x-3">
                     <div className="w-8 h-8 rounded-lg bg-[#B9F046]/10 text-[#B9F046] flex items-center justify-center font-bold text-xs">
