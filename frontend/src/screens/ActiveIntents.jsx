@@ -2,6 +2,7 @@ import React, { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppContext } from '../contexts/AppContext';
 import { Clock, Play, X, PlusCircle, ExternalLink, Sparkles } from 'lucide-react';
+import SkeletonCard from '../components/SkeletonCard';
 
 const ActiveIntents = () => {
   const { state, executeIntent, cancelIntent } = useContext(AppContext);
@@ -77,7 +78,9 @@ const ActiveIntents = () => {
 
       {/* Intents List */}
       <div className="space-y-3">
-        {activeIntents.map((intent) => {
+        {state.loading?.userIntents && activeIntents.length === 0 ? (
+          <SkeletonCard variant="intent" count={3} />
+        ) : activeIntents.map((intent) => {
           const isBusy = processingId === intent.id;
           return (
             <div
@@ -152,7 +155,7 @@ const ActiveIntents = () => {
           );
         })}
 
-        {activeIntents.length === 0 && (
+        {!state.loading?.userIntents && activeIntents.length === 0 && (
           <div className="p-8 rounded-3xl bg-[#141916] border border-white/[0.06] text-center text-[#8E9893]">
             <Clock className="w-10 h-10 text-gray-600 mx-auto mb-2 opacity-60" />
             <p className="text-sm font-semibold text-white">No pending payment intents</p>
