@@ -36,6 +36,9 @@ jobs:
       - name: Run Backend & Swarm Test Suite
         run: node backend/test-stellar.js
 
+      - name: Run Frontend Vitest Suite
+        run: npm run test --prefix frontend
+
       - name: Build Frontend Application
         run: npm run build --prefix frontend
 
