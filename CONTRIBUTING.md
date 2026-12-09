@@ -89,6 +89,18 @@ KPay participates in open-source sprint programs (including Drips Wave). During 
 
 ---
 
+## 🛟 FAQ & Troubleshooting
+
+Running into issues with Freighter, Friendbot, or Soroban builds? See the full [Contributor Troubleshooting Guide](docs/troubleshooting.md) for detailed fixes. Quick checks:
+
+- **Freighter Testnet toggle:** Open Freighter → **Settings → Network → Testnet**, then refresh `http://localhost:5173`. You can also use KPay's **1-Click Sandbox** wallet for instant Testnet testing.
+- **Friendbot funding & rate limits:** Fund any Testnet public key with `curl "https://friendbot.stellar.org/?addr=<PUBLIC_KEY>"`. If you hit HTTP `429`, wait ~60s and retry; HTTP `400` (`createAccountAlreadyExist`) means the account is already funded.
+- **Soroban WASM target:** Install the target once with `rustup target add wasm32-unknown-unknown`, then verify with `cargo test --manifest-path contracts/soroban_kpay/Cargo.toml`.
+- **Windows `ed25519-dalek` / `Cargo.lock` errors:** Run `rustup update stable`, verify MSVC C++ Build Tools are installed, and avoid deeply nested directory paths.
+- **Deploying to Testnet:** After compiling the release WASM, run `node scripts/deploy-soroban.mjs` (optionally setting `DEPLOYER_SECRET`) to deploy and update `contracts/soroban_kpay/deployed.testnet.json`.
+
+---
+
 ## 💬 Community & Help
 
 If you have questions, need guidance on Stellar SDK / Soroban interactions, or want feedback on an implementation approach before writing code, feel free to open a Discussion or leave a comment on the respective issue. Maintainers review and respond within 24 hours.
