@@ -1,5 +1,6 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
 import albedo from '@albedo-link/intent';
+import { checkNetworkMismatch } from './networkGuard';
 import {
   isConnected as isFreighterConnected,
   requestAccess as requestFreighterAccess,
@@ -96,12 +97,15 @@ class StellarService {
 
       localStorage.setItem('kpay_wallet_type', 'freighter');
 
+      const netGuard = checkNetworkMismatch(this.networkPassphrase, StellarSdk.Networks.TESTNET);
       return {
         success: true,
         address: this.publicKey,
         balance: `${balances.XLM} XLM`,
         balances,
         network: `Stellar ${networkName}`,
+        networkMismatch: netGuard.mismatch,
+        networkWarning: netGuard.message,
         walletType: 'Freighter'
       };
     } catch (error) {
@@ -518,6 +522,11 @@ class StellarService {
   // Sign & submit a built Stellar Transaction via Freighter or Sandbox Keypair
   async signAndSubmitTransaction(transaction) {
     if (this.walletType === 'freighter') {
+      const liveDetails = await getFreighterNetworkDetails().catch(() => null);
+      const guard = checkNetworkMismatch(liveDetails?.networkPassphrase, StellarSdk.Networks.TESTNET);
+      if (guard.mismatch) {
+        throw new Error(guard.message);
+      }
       const signed = await signFreighterTx(transaction.toXDR(), {
         networkPassphrase: this.networkPassphrase,
         address: this.publicKey
