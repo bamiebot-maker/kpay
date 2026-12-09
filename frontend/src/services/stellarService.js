@@ -1,5 +1,6 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
 import albedo from '@albedo-link/intent';
+import { isRabetAvailable, connectRabetWallet, signWithRabetWallet } from './rabetAdapter';
 import {
   isConnected as isFreighterConnected,
   requestAccess as requestFreighterAccess,
@@ -321,6 +322,41 @@ class StellarService {
     }
   }
 
+  // Check if Rabet extension is available
+  isRabetAvailable() {
+    return isRabetAvailable();
+  }
+
+  // Connect via Rabet Wallet browser extension
+  async connectRabet() {
+    const res = await connectRabetWallet();
+    if (!res.success) {
+      return res;
+    }
+    this.walletType = 'rabet';
+    this.publicKey = res.publicKey;
+    this.secretKey = null;
+    this.network = 'TESTNET';
+    this.networkPassphrase = StellarSdk.Networks.TESTNET;
+    localStorage.setItem('kpay_wallet_type', 'rabet');
+
+    const balances = await this.getAccountBalance(this.publicKey);
+    return {
+      success: true,
+      address: this.publicKey,
+      balance: `${balances.XLM} XLM`,
+      balances,
+      network: 'Stellar Testnet',
+      walletType: 'Rabet',
+    };
+  }
+
+  // Sign a Stellar transaction XDR with Rabet
+  async signWithRabet(xdr) {
+    const net = this.network === 'PUBLIC' || this.network === 'MAINNET' ? 'mainnet' : 'testnet';
+    return signWithRabetWallet(xdr, net);
+  }
+
   // Primary Connect Method — strictly honors user selection (never silently creates a fake wallet)
   async connectWallet(preferType = 'freighter', customAddress = null) {
     if (preferType === 'instant' || preferType === 'sandbox') {
@@ -337,6 +373,10 @@ class StellarService {
 
     if (preferType === 'albedo') {
       return this.connectAlbedo();
+    }
+
+    if (preferType === 'rabet') {
+      return this.connectRabet();
     }
 
     if (preferType === 'freighter') {

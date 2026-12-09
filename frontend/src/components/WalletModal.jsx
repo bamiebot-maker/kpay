@@ -5,6 +5,7 @@ import stellarService from '../services/stellarService';
 const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
   const [hasFreighter, setHasFreighter] = useState(false);
   const [hasXBull, setHasXBull] = useState(false);
+  const [hasRabet, setHasRabet] = useState(false);
   const [showDeveloperMode, setShowDeveloperMode] = useState(false);
   const [busyType, setBusyType] = useState(null);
   const [error, setError] = useState('');
@@ -16,6 +17,7 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
     setShowDeveloperMode(false);
     stellarService.isFreighterAvailable().then(setHasFreighter);
     setHasXBull(typeof window !== 'undefined' && !!window.xBullSDK);
+    setHasRabet(stellarService.isRabetAvailable());
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -151,6 +153,35 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
                 </div>
                 <span className="text-[11px] text-[#8E9893] block mt-0.5">
                   Multi-network Stellar & Soroban wallet
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[#8E9893] group-hover:text-[#B9F046] transition-colors" />
+          </button>
+
+
+          {/* 4. Rabet Wallet */}
+          <button
+            type="button"
+            onClick={() => handleChoose('rabet')}
+            disabled={!!busyType}
+            className="w-full p-4 rounded-2xl bg-[#101412] hover:bg-[#19201C] border border-white/[0.06] hover:border-[#B9F046]/50 transition-all flex items-center justify-between text-left group disabled:opacity-60"
+          >
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-xl bg-purple-400/15 border border-purple-400/30 flex items-center justify-center text-purple-300 font-black text-sm">
+                Rb
+              </div>
+              <div>
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm font-bold text-white">Rabet Wallet</span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
+                    hasRabet ? 'bg-[#B9F046]/15 text-[#B9F046]' : 'bg-white/10 text-[#8E9893]'
+                  }`}>
+                    {busyType === 'rabet' ? 'CONNECTING...' : hasRabet ? 'DETECTED' : 'EXTENSION'}
+                  </span>
+                </div>
+                <span className="text-[11px] text-[#8E9893] block mt-0.5">
+                  Open-source Stellar browser extension wallet
                 </span>
               </div>
             </div>
