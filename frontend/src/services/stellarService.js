@@ -1,5 +1,6 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
 import albedo from '@albedo-link/intent';
+import { extractSignedXdr, normalizeXBullError } from './xbullHelper';
 import {
   isConnected as isFreighterConnected,
   requestAccess as requestFreighterAccess,
@@ -529,11 +530,23 @@ class StellarService {
       return await this.server.submitTransaction(signedTx);
     }
 
-    if (this.walletType === 'xbull' && this.isXBullAvailable()) {
-      const signedXdr = await window.xBullSDK.sign({
-        xdr: transaction.toXDR(),
-        network: this.networkPassphrase
-      });
+    if (this.walletType === 'xbull') {
+      if (!this.isXBullAvailable()) {
+        throw new Error(normalizeXBullError('not detected'));
+      }
+      let rawResponse;
+      try {
+        rawResponse = await window.xBullSDK.sign({
+          xdr: transaction.toXDR(),
+          network: this.networkPassphrase
+        });
+      } catch (err) {
+        throw new Error(normalizeXBullError(err));
+      }
+      const signedXdr = extractSignedXdr(rawResponse);
+      if (!signedXdr) {
+        throw new Error('xBull returned an empty or invalid signed XDR payload.');
+      }
       const signedTx = StellarSdk.TransactionBuilder.fromXDR(signedXdr, this.networkPassphrase);
       return await this.server.submitTransaction(signedTx);
     }
