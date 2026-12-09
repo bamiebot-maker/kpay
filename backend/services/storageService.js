@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.resolve(__dirname, '../data');
+const DATA_DIR = process.env.KPAY_DATA_DIR ? path.resolve(process.env.KPAY_DATA_DIR) : path.resolve(__dirname, '../data');
 const DATA_FILE = path.join(DATA_DIR, 'kpay_store.json');
 
 class StorageService {

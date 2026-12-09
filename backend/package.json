@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
-    "test": "node test-stellar.js"
+    "test": "node test-stellar.js",
+    "test:api": "node --test tests/api.integration.test.js"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^13.0.0",
