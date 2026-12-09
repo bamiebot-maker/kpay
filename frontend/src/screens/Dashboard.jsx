@@ -375,7 +375,7 @@ const Dashboard = () => {
             {/* XLM */}
             <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
+                <div className="w-10 min-h-[44px] min-w-[44px] h-11 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
                   <Coins className="w-5 h-5 text-[#B9F046]" />
                 </div>
                 <div>
@@ -396,7 +396,7 @@ const Dashboard = () => {
             {/* USDC on Stellar */}
             <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
+                <div className="w-10 min-h-[44px] min-w-[44px] h-11 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
                   <span className="text-teal-400 font-extrabold text-xs">$</span>
                 </div>
                 <div>
@@ -417,7 +417,7 @@ const Dashboard = () => {
             {/* EURC on Stellar */}
             <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
+                <div className="w-10 min-h-[44px] min-w-[44px] h-11 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
                   <span className="text-blue-400 font-extrabold text-xs">€</span>
                 </div>
                 <div>
@@ -497,7 +497,7 @@ const Dashboard = () => {
               <div className="flex items-center justify-between mb-4">
                 <button
                   onClick={() => setShowConvertModal(false)}
-                  className="w-10 h-10 rounded-full bg-[#141916] border border-white/10 flex items-center justify-center text-white"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-[#141916] border border-white/10 flex items-center justify-center text-white"
                 >
                   <ChevronLeft className="w-6 h-6 stroke-[2.5]" />
                 </button>
@@ -704,7 +704,7 @@ const Dashboard = () => {
             {/* Asset Row 1: Stellar XLM */}
             <div className="p-3.5 rounded-2xl bg-[#101412] border border-white/[0.03] flex items-center justify-between hover:border-white/[0.08] transition-all">
               <div className="flex items-center space-x-3 w-48">
-                <div className="w-10 h-10 rounded-xl bg-[#18201C] flex items-center justify-center text-[#B9F046] font-bold">
+                <div className="w-10 min-h-[44px] min-w-[44px] h-11 rounded-xl bg-[#18201C] flex items-center justify-center text-[#B9F046] font-bold">
                   <Coins className="w-5 h-5" />
                 </div>
                 <div>
@@ -738,7 +738,7 @@ const Dashboard = () => {
             {/* Asset Row 2: USDC */}
             <div className="p-3.5 rounded-2xl bg-[#101412] border border-white/[0.03] flex items-center justify-between hover:border-white/[0.08] transition-all">
               <div className="flex items-center space-x-3 w-48">
-                <div className="w-10 h-10 rounded-xl bg-[#18201C] flex items-center justify-center text-teal-400 font-extrabold text-sm">
+                <div className="w-10 min-h-[44px] min-w-[44px] h-11 rounded-xl bg-[#18201C] flex items-center justify-center text-teal-400 font-extrabold text-sm">
                   $
                 </div>
                 <div>
