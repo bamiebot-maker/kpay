@@ -159,7 +159,7 @@ const Landing = ({ onOpenWalletModal }) => {
 
               <button
                 onClick={onOpenWalletModal}
-                className="h-10 px-4 text-xs font-extrabold rounded-xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] transition-all flex items-center space-x-1.5 shadow-md shadow-[#B9F046]/20"
+                className="min-h-[44px] h-11 px-3 sm:px-4 text-xs font-extrabold rounded-xl bg-[#B9F046] hover:bg-[#C8F75D] text-[#090C0B] transition-all flex items-center space-x-1.5 shadow-md shadow-[#B9F046]/20"
               >
                 <Wallet className="w-3.5 h-3.5" />
                 <span>Connect Wallet</span>
@@ -372,7 +372,7 @@ const Landing = ({ onOpenWalletModal }) => {
             </p>
           </div>
 
-          <div className="p-4 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06] overflow-x-auto">
+          <div className="p-3 sm:p-6 rounded-3xl bg-[#141916] border border-white/[0.06] overflow-x-auto max-w-full">
             <table className="w-full text-left text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-white/[0.08] text-[11px] uppercase tracking-wider text-[#8E9893]">
