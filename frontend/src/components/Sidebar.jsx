@@ -35,7 +35,7 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="hidden lg:flex flex-col w-64 h-full overflow-y-auto bg-[#0D110F] border-r border-white/[0.06] p-5 justify-between flex-shrink-0 z-30">
+    <aside aria-label="Primary navigation" className="hidden lg:flex flex-col w-64 h-full overflow-y-auto bg-[#0D110F] border-r border-white/[0.06] p-5 justify-between flex-shrink-0 z-30">
       <div>
         {/* Brand Logo */}
         <Link to="/dashboard" className="flex items-center space-x-3 mb-8 px-2">
@@ -68,7 +68,8 @@ const Sidebar = () => {
                   <Link
                     key={item.name}
                     to={item.path}
-                    className={`flex items-center space-x-3 px-3 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex items-center space-x-3 px-3 py-2.5 rounded-xl font-semibold text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F046] ${
                       isActive
                         ? 'bg-[#B9F046] text-[#090C0B] shadow-md shadow-[#B9F046]/20'
                         : 'text-[#8E9893] hover:text-white hover:bg-white/[0.04]'

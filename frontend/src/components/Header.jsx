@@ -64,6 +64,7 @@ const Header = ({ onDisconnect, onConnect }) => {
                   onClick={copyAddress}
                   className="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-[#161C18] border border-white/[0.08] hover:border-[#B9F046]/40 transition-all text-xs font-mono text-[#8E9893] hover:text-white"
                   title="Click to copy Stellar Public Key"
+                  aria-label="Copy Stellar public key"
                 >
                   <span className="w-2 h-2 rounded-full bg-[#B9F046] inline-block animate-pulse"></span>
                   <span>{formatAddress(state.user.address)}</span>
@@ -105,6 +106,7 @@ const Header = ({ onDisconnect, onConnect }) => {
                 onClick={() => alert('Swarm Alert: 25 micro-bots running optimal consensus on Stellar Testnet.')}
                 className="w-9 h-9 rounded-full bg-[#161C18] border border-white/[0.08] flex items-center justify-center text-[#8E9893] hover:text-white hover:border-[#B9F046]/30 transition-all relative"
                 title="Notifications"
+                aria-label="Notifications"
               >
                 <Bell className="w-4 h-4" />
                 <span className="w-2 h-2 bg-[#B9F046] rounded-full absolute top-2 right-2"></span>
@@ -120,6 +122,7 @@ const Header = ({ onDisconnect, onConnect }) => {
                 onClick={handleDisconnect}
                 className="w-9 h-9 rounded-full bg-[#161C18] border border-red-500/20 hover:border-red-500/50 flex items-center justify-center text-red-400 hover:text-red-300 transition-all"
                 title="Disconnect"
+                aria-label="Disconnect wallet"
               >
                 <LogOut className="w-4 h-4" />
               </button>
