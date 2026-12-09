@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react';
 import { AppContext } from '../contexts/AppContext';
-import { Sparkles, Bell, User, LogOut, Copy, Check, ExternalLink } from 'lucide-react';
+import { Sparkles, Bell, User, LogOut, Copy, Check, ExternalLink, RefreshCw } from 'lucide-react';
 
 const Header = ({ onDisconnect, onConnect }) => {
   const { state, fundWithFriendbot } = useContext(AppContext);
@@ -114,6 +114,19 @@ const Header = ({ onDisconnect, onConnect }) => {
               <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#1E2622] to-[#2A342E] border border-white/[0.1] flex items-center justify-center text-[#B9F046] font-bold text-xs shadow-inner">
                 <User className="w-4 h-4" />
               </div>
+
+              {/* Switch Wallet Button (opens WalletModal without page reload) */}
+              {onConnect && (
+                <button
+                  type="button"
+                  onClick={() => onConnect()}
+                  className="hidden sm:flex items-center space-x-1.5 text-xs bg-[#161C18] hover:bg-[#1E2622] border border-white/[0.1] hover:border-[#B9F046]/40 text-white font-semibold px-3 py-1.5 rounded-full transition-all"
+                  title="Switch Stellar Wallet"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-[#B9F046]" />
+                  <span>Switch</span>
+                </button>
+              )}
 
               {/* Disconnect Icon */}
               <button
