@@ -20,7 +20,7 @@ const BottomNav = () => {
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-[#090C0B]/95 backdrop-blur-xl border-t border-white/[0.08] z-50 py-2 safe-area-bottom">
+    <nav aria-label="Mobile navigation" className="fixed bottom-0 left-0 right-0 bg-[#090C0B]/95 backdrop-blur-xl border-t border-white/[0.08] z-50 py-2 safe-area-bottom">
       <div className="container mx-auto px-4 max-w-md">
         <div className="flex justify-around items-center">
           {navItems.map((item) => {
@@ -30,7 +30,8 @@ const BottomNav = () => {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center py-1 px-3 rounded-2xl transition-all ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex flex-col items-center py-1 px-3 rounded-2xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F046] ${
                   isActive
                     ? 'text-[#B9F046]'
                     : 'text-[#8E9893] hover:text-white'

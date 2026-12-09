@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Wallet, ShieldCheck, Globe, FlaskConical, ExternalLink, ArrowRight, AlertCircle } from 'lucide-react';
 import stellarService from '../services/stellarService';
 
@@ -8,6 +8,43 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
   const [showDeveloperMode, setShowDeveloperMode] = useState(false);
   const [busyType, setBusyType] = useState(null);
   const [error, setError] = useState('');
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevFocus = document.activeElement;
+    const container = dialogRef.current;
+    const focusableSel = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    if (container) {
+      const first = container.querySelector(focusableSel);
+      if (first && typeof first.focus === 'function') first.focus();
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && container) {
+        const focusables = Array.from(container.querySelectorAll(focusableSel));
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
+    };
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,6 +80,10 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wallet-modal-title"
         className="w-full max-w-md rounded-3xl bg-[#141916] border border-white/[0.08] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -53,7 +94,7 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
               <Wallet className="w-4 h-4 stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="text-base font-black text-white leading-tight">Connect Real Stellar Wallet</h3>
+              <h3 id="wallet-modal-title" className="text-base font-black text-white leading-tight">Connect Real Stellar Wallet</h3>
               <p className="text-[11px] text-[#8E9893]">Authenticate with a wallet to open your console</p>
             </div>
           </div>

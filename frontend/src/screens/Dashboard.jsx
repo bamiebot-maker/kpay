@@ -46,6 +46,18 @@ const Dashboard = () => {
 
   // Paxful Mobile Convert Modal State
   const [showConvertModal, setShowConvertModal] = useState(false);
+
+  React.useEffect(() => {
+    if (!showConvertModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowConvertModal(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showConvertModal]);
   const [keypadAmount, setKeypadAmount] = useState('0');
   const [convertFrom, setConvertFrom] = useState('XLM');
   const [convertTo, setConvertTo] = useState('USDC');
@@ -491,13 +503,15 @@ const Dashboard = () => {
         {/* 📱 PAXFUL MOBILE CONVERT & KEYPAD MODAL (MODELED EXACTLY ON IMAGE 2)      */}
         {/* ========================================================================= */}
         {showConvertModal && (
-          <div className="fixed inset-0 z-50 bg-[#090C0B] flex flex-col justify-between p-5 animate-fade-in safe-area-bottom">
+          <div role="dialog" aria-modal="true" aria-label="Convert assets" className="fixed inset-0 z-50 bg-[#090C0B] flex flex-col justify-between p-5 animate-fade-in safe-area-bottom">
             {/* Header */}
             <div>
               <div className="flex items-center justify-between mb-4">
                 <button
+                  type="button"
+                  aria-label="Close convert modal"
                   onClick={() => setShowConvertModal(false)}
-                  className="w-10 h-10 rounded-full bg-[#141916] border border-white/10 flex items-center justify-center text-white"
+                  className="w-10 h-10 rounded-full bg-[#141916] border border-white/10 flex items-center justify-center text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9F046]"
                 >
                   <ChevronLeft className="w-6 h-6 stroke-[2.5]" />
                 </button>
