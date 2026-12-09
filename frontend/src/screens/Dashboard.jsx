@@ -22,6 +22,7 @@ import {
   Delete
 } from 'lucide-react';
 import stellarService from '../services/stellarService';
+import AssetDetailDrawer from '../components/AssetDetailDrawer';
 
 const Dashboard = () => {
   const { state, fundWithFriendbot, createIntent, executeIntent, openWalletModal } = useContext(AppContext);
@@ -43,6 +44,9 @@ const Dashboard = () => {
     conditionValue: ''
   });
   const [isSubmittingSwap, setIsSubmittingSwap] = useState(false);
+
+  // Mobile Paxful-style Asset Detail Drawer State
+  const [selectedAsset, setSelectedAsset] = useState(null);
 
   // Paxful Mobile Convert Modal State
   const [showConvertModal, setShowConvertModal] = useState(false);
@@ -167,6 +171,38 @@ const Dashboard = () => {
   const rawXlm = parseFloat(user.balances?.XLM ?? user.balance ?? 0) || 0;
   const rawUsdc = parseFloat(user.balances?.USDC ?? 0) || 0;
   const rawEurc = parseFloat(user.balances?.EURC ?? 0) || 0;
+  const handleOpenAssetDrawer = (code) => {
+    if (code === 'XLM') {
+      setSelectedAsset({
+        code: 'XLM',
+        name: 'Stellar Lumens',
+        formattedBalance: rawXlm.toLocaleString(),
+        usdEstimate: xlmPrice ? (rawXlm * xlmPrice).toFixed(2) : null
+      });
+    } else if (code === 'USDC') {
+      setSelectedAsset({
+        code: 'USDC',
+        name: 'USD Coin',
+        formattedBalance: rawUsdc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        usdEstimate: rawUsdc.toFixed(2)
+      });
+    } else if (code === 'EURC') {
+      setSelectedAsset({
+        code: 'EURC',
+        name: 'Euro Coin',
+        formattedBalance: rawEurc.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        usdEstimate: eurcPrice ? (rawEurc * eurcPrice).toFixed(2) : null
+      });
+    }
+  };
+
+  const handleDrawerConvert = (assetCode) => {
+    setSelectedAsset(null);
+    setConvertFrom(assetCode);
+    setConvertTo(assetCode === 'USDC' ? 'XLM' : 'USDC');
+    setShowConvertModal(true);
+  };
+
 
   const xlmPrice = marketData?.xlmUsd ?? null;
   const eurcPrice = marketData?.eurcUsd ?? null;
@@ -373,7 +409,7 @@ const Dashboard = () => {
         {activeTab === 'assets' && (
           <div className="space-y-2.5">
             {/* XLM */}
-            <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
+            <div role="button" tabIndex={0} onClick={() => handleOpenAssetDrawer('XLM')} onKeyDown={(e) => e.key === 'Enter' && handleOpenAssetDrawer('XLM')} className="p-3.5 rounded-2xl bg-[#141916] hover:bg-[#1A211D] border border-white/[0.05] flex items-center justify-between cursor-pointer transition">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
                   <Coins className="w-5 h-5 text-[#B9F046]" />
@@ -394,7 +430,7 @@ const Dashboard = () => {
             </div>
 
             {/* USDC on Stellar */}
-            <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
+            <div role="button" tabIndex={0} onClick={() => handleOpenAssetDrawer('USDC')} onKeyDown={(e) => e.key === 'Enter' && handleOpenAssetDrawer('USDC')} className="p-3.5 rounded-2xl bg-[#141916] hover:bg-[#1A211D] border border-white/[0.05] flex items-center justify-between cursor-pointer transition">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
                   <span className="text-teal-400 font-extrabold text-xs">$</span>
@@ -415,7 +451,7 @@ const Dashboard = () => {
             </div>
 
             {/* EURC on Stellar */}
-            <div className="p-3.5 rounded-2xl bg-[#141916] border border-white/[0.05] flex items-center justify-between">
+            <div role="button" tabIndex={0} onClick={() => handleOpenAssetDrawer('EURC')} onKeyDown={(e) => e.key === 'Enter' && handleOpenAssetDrawer('EURC')} className="p-3.5 rounded-2xl bg-[#141916] hover:bg-[#1A211D] border border-white/[0.05] flex items-center justify-between cursor-pointer transition">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-xl bg-[#1E2622] flex items-center justify-center text-white font-bold text-xs border border-white/10">
                   <span className="text-blue-400 font-extrabold text-xs">€</span>
@@ -954,6 +990,12 @@ const Dashboard = () => {
           </form>
         </div>
       </div>
+      <AssetDetailDrawer
+        asset={selectedAsset}
+        publicKey={user.publicKey || user.address}
+        onClose={() => setSelectedAsset(null)}
+        onConvert={handleDrawerConvert}
+      />
     </div>
   );
 };

@@ -364,6 +364,45 @@ class StellarService {
     }
   }
 
+  // Fetch recent asset payment operations from Horizon /accounts/:id/payments
+  async getAssetPayments(publicKey, assetCode = 'XLM', limit = 15) {
+    if (!publicKey) return [];
+    try {
+      const res = await fetch(
+        `${this.horizonUrl}/accounts/${encodeURIComponent(publicKey)}/payments?order=desc&limit=${limit}`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      const records = data?._embedded?.records || [];
+      const target = String(assetCode || 'XLM').toUpperCase();
+
+      return records
+        .filter((rec) => {
+          if (rec.type === 'create_account') return target === 'XLM';
+          if (rec.asset_type === 'native') return target === 'XLM';
+          return String(rec.asset_code || '').toUpperCase() === target;
+        })
+        .map((rec) => {
+          const isCreate = rec.type === 'create_account';
+          const from = isCreate ? rec.funder : rec.from;
+          const to = isCreate ? rec.account : rec.to;
+          const direction = to === publicKey ? 'in' : 'out';
+          return {
+            id: rec.id,
+            type: rec.type,
+            direction,
+            amount: parseFloat(isCreate ? rec.starting_balance : rec.amount || 0).toFixed(4),
+            assetCode: target,
+            counterparty: direction === 'in' ? from : to,
+            createdAt: rec.created_at,
+            transactionHash: rec.transaction_hash
+          };
+        });
+    } catch (e) {
+      return [];
+    }
+  }
+
   // Backward-compatible string balance getter
   async getBalance(publicKey) {
     const balances = await this.getAccountBalance(publicKey);
