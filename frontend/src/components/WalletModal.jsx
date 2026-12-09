@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Wallet, ShieldCheck, Globe, FlaskConical, ExternalLink, ArrowRight, AlertCircle } from 'lucide-react';
 import stellarService from '../services/stellarService';
+import { XBULL_INSTALL_URL } from '../services/xbullHelper';
 
 const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
   const [hasFreighter, setHasFreighter] = useState(false);
@@ -168,17 +169,30 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
                 >
                   Developer testing? Show Testnet Sandbox
                 </button>
-                {!hasFreighter && (
-                  <a
-                    href="https://www.freighter.app/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center space-x-1 text-[#B9F046] hover:underline"
-                  >
-                    <span>Get Freighter</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
+                <div className="flex items-center space-x-3">
+                  {!hasFreighter && (
+                    <a
+                      href="https://www.freighter.app/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center space-x-1 text-[#B9F046] hover:underline"
+                    >
+                      <span>Get Freighter</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {!hasXBull && (
+                    <a
+                      href={XBULL_INSTALL_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center space-x-1 text-teal-300 hover:underline"
+                    >
+                      <span>Get xBull</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
               </div>
             ) : (
               <button
