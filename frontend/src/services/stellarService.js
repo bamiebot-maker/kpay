@@ -1,5 +1,6 @@
 import * as StellarSdk from '@stellar/stellar-sdk';
 import albedo from '@albedo-link/intent';
+import { classifyAlbedoError, withAlbedoTimeout } from './albedoHelper';
 import {
   isConnected as isFreighterConnected,
   requestAccess as requestFreighterAccess,
@@ -286,9 +287,11 @@ class StellarService {
   // Connect via Albedo Web/Mobile Cryptographic Signer (no browser extension required)
   async connectAlbedo() {
     try {
-      const res = await albedo.publicKey({
-        token: `kpay-${Date.now()}`
-      });
+      const res = await withAlbedoTimeout(
+        albedo.publicKey({
+          token: `kpay-${Date.now()}`
+        })
+      );
       const publicKey = res?.pubkey;
       if (!publicKey || !StellarSdk.StrKey.isValidEd25519PublicKey(publicKey)) {
         return {
@@ -314,9 +317,12 @@ class StellarService {
         walletType: 'Albedo'
       };
     } catch (error) {
+      const classified = classifyAlbedoError(error);
       return {
         success: false,
-        error: error?.message || 'Albedo authentication cancelled or failed.'
+        error: classified.message,
+        errorCode: classified.code,
+        popupBlocked: classified.isPopupBlocked,
       };
     }
   }

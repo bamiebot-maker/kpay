@@ -8,10 +8,12 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
   const [showDeveloperMode, setShowDeveloperMode] = useState(false);
   const [busyType, setBusyType] = useState(null);
   const [error, setError] = useState('');
+  const [popupHelp, setPopupHelp] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setError('');
+    setPopupHelp(false);
     setBusyType(null);
     setShowDeveloperMode(false);
     stellarService.isFreighterAvailable().then(setHasFreighter);
@@ -29,6 +31,7 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
         onClose();
       } else {
         setError(res?.error || 'Could not connect selected wallet.');
+        setPopupHelp(Boolean(res?.popupBlocked || res?.errorCode === 'POPUP_BLOCKED' || res?.errorCode === 'ALBEDO_TIMEOUT'));
       }
     } catch (e) {
       setError(e.message || 'Wallet connection error.');
@@ -69,9 +72,24 @@ const WalletModal = ({ isOpen, onClose, onSelectWallet }) => {
         {/* Body */}
         <div className="p-5 space-y-3">
           {error && (
-            <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-start space-x-2 text-xs text-red-300">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-400" />
-              <span>{error}</span>
+            <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/30 space-y-2 text-xs text-red-300">
+              <div className="flex items-start space-x-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-400" />
+                <span>{error}</span>
+              </div>
+              {popupHelp && (
+                <div className="pl-6 space-y-1.5 text-[11px] text-amber-200/90">
+                  <p>Tip: Enable popups for this site in your browser address bar, then retry Albedo sign-in.</p>
+                  <button
+                    type="button"
+                    onClick={() => handleChoose('albedo')}
+                    disabled={!!busyType}
+                    className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 font-bold transition-colors"
+                  >
+                    Retry Albedo
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
