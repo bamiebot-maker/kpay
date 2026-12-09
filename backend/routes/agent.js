@@ -3,6 +3,7 @@ const router = express.Router();
 const intentController = require('../controllers/intentController');
 const SwarmEngine = require('../services/swarmEngine');
 const stellarService = require('../services/stellarService');
+const { sep10AuthService } = require('../services/sep10AuthService');
 
 const swarmEngine = new SwarmEngine();
 
@@ -75,6 +76,28 @@ router.post('/execute-tool', async (req, res) => {
     } catch (e) {
         res.status(500).json({ error: e.message });
     }
+});
+
+
+// SEP-0010-inspired challenge generation endpoint
+router.get('/auth/challenge', (req, res) => {
+    try {
+        const account = req.query.account;
+        const challenge = sep10AuthService.createChallenge(account);
+        res.json({ success: true, ...challenge });
+    } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+    }
+});
+
+// SEP-0010-inspired signed challenge verification endpoint
+router.post('/auth/verify', (req, res) => {
+    const { account, challengeXdr, signature } = req.body || {};
+    const result = sep10AuthService.verifySignedChallenge({ account, challengeXdr, signature });
+    if (!result.valid) {
+        return res.status(401).json({ success: false, error: result.error });
+    }
+    return res.json({ success: true, token: result.token, expiresAt: result.expiresAt, scope: result.scope });
 });
 
 module.exports = router;
