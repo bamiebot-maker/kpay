@@ -2,6 +2,7 @@
 
 > **Declare your intent. Let the 25-bot Swarm execute on Stellar with 5-second finality and sub-penny fees.**
 
+[![KPay CI Pipeline](https://github.com/bamiebot-maker/kpay/actions/workflows/ci.yml/badge.svg)](https://github.com/bamiebot-maker/kpay/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Ecosystem: Stellar](https://img.shields.io/badge/Ecosystem-Stellar%20%26%20Soroban-blue.svg)](https://stellar.org)
 [![Network: Testnet](https://img.shields.io/badge/Network-Stellar%20Testnet-green.svg)](https://stellar.expert/explorer/testnet)
@@ -140,6 +141,32 @@ KPay features a **LiquidFlow Mobile-First UI**:
 | `POST` | `/api/intents/cancel/:id` | Cancel a pending intent |
 | `GET` | `/api/intents/analytics/overview` | Fetch analytics & live Stellar fee statistics |
 | `GET` | `/api/swarm/status` | Micro-bot roster & status breakdown |
+
+---
+
+## 🧪 Local Testing & Verification
+
+Run the full local verification suite before opening a Pull Request:
+
+```bash
+# 1. Install backend & frontend dependencies
+npm run install:all
+
+# 2. Run Stellar QA & migration audit
+node test/stellar-qa-audit.cjs
+
+# 3. Run backend & 25-bot Swarm unit tests
+npm test
+# or directly:
+node backend/test-stellar.js
+
+# 4. Build the frontend bundle
+npm run build --prefix frontend
+
+# 5. Run Soroban smart contract unit tests & WASM build (requires Rust + wasm32-unknown-unknown)
+cargo test --manifest-path contracts/soroban_kpay/Cargo.toml
+cargo build --manifest-path contracts/soroban_kpay/Cargo.toml --target wasm32-unknown-unknown --release
+```
 
 ---
 
